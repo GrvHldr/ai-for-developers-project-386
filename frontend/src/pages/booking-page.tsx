@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState } from "react";
 
-import { Button } from '@/components/ui/button'
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -8,28 +8,26 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 // Booking page: a placeholder for the guest booking form.
 // TODO: receive the selected slot from the day picker and submit
 // the booking through the generated SDK client.
 export function BookingPage() {
-  const [guestName, setGuestName] = useState('')
-  const [guestEmail, setGuestEmail] = useState('')
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
 
   // TODO: send the booking request once the backend implements it.
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-  }
+    event.preventDefault();
+  };
 
   return (
     <section className="mx-auto max-w-md space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Запись на звонок
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Запись на звонок</h1>
         <p className="text-sm text-muted-foreground">
           Оставьте имя и email, чтобы закрепить выбранный слот
         </p>
@@ -41,11 +39,7 @@ export function BookingPage() {
           <CardDescription>Регистрация не требуется</CardDescription>
         </CardHeader>
         <CardContent>
-          <form
-            id="booking-form"
-            className="space-y-4"
-            onSubmit={handleSubmit}
-          >
+          <form id="booking-form" className="space-y-4" onSubmit={handleSubmit}>
             <div className="space-y-2">
               <Label htmlFor="guest-name">Имя</Label>
               <Input
@@ -76,5 +70,5 @@ export function BookingPage() {
         </CardFooter>
       </Card>
     </section>
-  )
+  );
 }

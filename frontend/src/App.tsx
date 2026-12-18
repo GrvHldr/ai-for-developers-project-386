@@ -1,10 +1,10 @@
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes } from "react-router-dom";
 
-import { AppLayout } from '@/components/app-layout'
-import { AdminPage } from '@/pages/admin-page'
-import { BookingPage } from '@/pages/booking-page'
-import { DayPickerPage } from '@/pages/day-picker-page'
-import { HomePage } from '@/pages/home-page'
+import { AppLayout } from "@/components/app-layout";
+import { AdminPage } from "@/pages/admin-page";
+import { BookingPage } from "@/pages/booking-page";
+import { DayPickerPage } from "@/pages/day-picker-page";
+import { HomePage } from "@/pages/home-page";
 
 // Application routes.
 // TODO: booking pages will receive real route params (meeting type, slot)
@@ -19,5 +19,5 @@ export default function App() {
         <Route path="admin" element={<AdminPage />} />
       </Route>
     </Routes>
-  )
+  );
 }

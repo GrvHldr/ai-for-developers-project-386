@@ -1,12 +1,12 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from "react-router-dom";
 
-import { cn } from '@/lib/utils'
+import { cn } from "@/lib/utils";
 
 // Navigation links shared between all pages.
 const links = [
-  { to: '/', label: 'Запись' },
-  { to: '/admin', label: 'Администрирование' },
-]
+  { to: "/", label: "Запись" },
+  { to: "/admin", label: "Администрирование" },
+];
 
 // Shared application layout: navigation header and page content.
 export function AppLayout() {
@@ -14,9 +14,7 @@ export function AppLayout() {
     <div className="min-h-svh bg-background">
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-4xl items-center gap-8 px-4">
-          <span className="text-sm font-semibold tracking-tight">
-            Календарь звонков
-          </span>
+          <span className="text-sm font-semibold tracking-tight">Календарь звонков</span>
           <nav className="flex items-center gap-4 text-sm">
             {links.map((link) => (
               <NavLink
@@ -24,8 +22,8 @@ export function AppLayout() {
                 to={link.to}
                 className={({ isActive }) =>
                   cn(
-                    'text-muted-foreground transition-colors hover:text-foreground',
-                    isActive && 'font-medium text-foreground',
+                    "text-muted-foreground transition-colors hover:text-foreground",
+                    isActive && "font-medium text-foreground",
                   )
                 }
               >
@@ -39,5 +37,5 @@ export function AppLayout() {
         <Outlet />
       </main>
     </div>
-  )
+  );
 }

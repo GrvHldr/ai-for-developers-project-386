@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
-import { listMeetingTypes } from '@/api/gen'
-import type { MeetingType } from '@/api/gen'
-import { Button } from '@/components/ui/button'
+import { listMeetingTypes } from "@/api/gen";
+import type { MeetingType } from "@/api/gen";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -11,33 +11,31 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
+} from "@/components/ui/card";
 
 // Home page: lists meeting types a guest can book.
 // TODO: the backend returns an empty list until meeting type creation
 // is implemented by the owner.
 export function HomePage() {
-  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     listMeetingTypes().then(({ data, error }) => {
       if (error) {
-        setError('Не удалось загрузить типы встреч')
+        setError("Не удалось загрузить типы встреч");
       } else {
-        setMeetingTypes(data ?? [])
+        setMeetingTypes(data ?? []);
       }
-      setLoading(false)
-    })
-  }, [])
+      setLoading(false);
+    });
+  }, []);
 
   return (
     <section className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Выберите тип встречи
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Выберите тип встречи</h1>
         <p className="text-sm text-muted-foreground">
           Запишитесь на звонок в свободное время владельца календаря
         </p>
@@ -49,9 +47,7 @@ export function HomePage() {
         <Card>
           <CardHeader>
             <CardTitle>{error}</CardTitle>
-            <CardDescription>
-              Проверьте, что backend-сервер запущен
-            </CardDescription>
+            <CardDescription>Проверьте, что backend-сервер запущен</CardDescription>
           </CardHeader>
         </Card>
       )}
@@ -81,14 +77,12 @@ export function HomePage() {
             </CardContent>
             <CardFooter>
               <Button asChild>
-                <Link to={`/dates?meetingTypeId=${meetingType.id}`}>
-                  Выбрать время
-                </Link>
+                <Link to={`/dates?meetingTypeId=${meetingType.id}`}>Выбрать время</Link>
               </Button>
             </CardFooter>
           </Card>
         ))}
       </div>
     </section>
-  )
+  );
 }

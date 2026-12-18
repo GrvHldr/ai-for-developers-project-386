@@ -1,80 +1,64 @@
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 
-import App from './App'
+import App from "./App";
 
 // The generated SDK hits the real backend. Mock it so route smoke tests
 // stay offline and deterministic; request-level assertions arrive with
 // MSW once the booking flow is wired to the API.
-vi.mock('@/api/gen', () => ({
+vi.mock("@/api/gen", () => ({
   listMeetingTypes: vi.fn(() => Promise.resolve({ data: [], error: null })),
   listEvents: vi.fn(() => Promise.resolve({ data: [], error: null })),
-}))
+}));
 
 function renderAppAt(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
-  )
+  );
 }
 
-describe('App routing', () => {
+describe("App routing", () => {
   it('renders the home page at "/"', () => {
-    renderAppAt('/')
+    renderAppAt("/");
 
-    expect(
-      screen.getByRole('heading', { name: 'Выберите тип встречи' }),
-    ).toBeInTheDocument()
-  })
+    expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
+  });
 
   it('renders the day picker at "/dates"', () => {
-    renderAppAt('/dates')
+    renderAppAt("/dates");
 
-    expect(
-      screen.getByRole('heading', { name: 'Выберите день' }),
-    ).toBeInTheDocument()
-  })
+    expect(screen.getByRole("heading", { name: "Выберите день" })).toBeInTheDocument();
+  });
 
   it('renders the booking page at "/book"', () => {
-    renderAppAt('/book')
+    renderAppAt("/book");
 
-    expect(
-      screen.getByRole('heading', { name: 'Запись на звонок' }),
-    ).toBeInTheDocument()
-  })
+    expect(screen.getByRole("heading", { name: "Запись на звонок" })).toBeInTheDocument();
+  });
 
   it('renders the admin page at "/admin"', () => {
-    renderAppAt('/admin')
+    renderAppAt("/admin");
 
-    expect(
-      screen.getByRole('heading', { name: 'Администрирование' }),
-    ).toBeInTheDocument()
-  })
+    expect(screen.getByRole("heading", { name: "Администрирование" })).toBeInTheDocument();
+  });
 
-  it('shows the shared navigation on every route', () => {
-    renderAppAt('/dates')
+  it("shows the shared navigation on every route", () => {
+    renderAppAt("/dates");
 
-    expect(screen.getByText('Календарь звонков')).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Запись' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Администрирование' }),
-    ).toBeInTheDocument()
-  })
+    expect(screen.getByText("Календарь звонков")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Запись" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Администрирование" })).toBeInTheDocument();
+  });
 
-  it('navigates between pages via the nav links', async () => {
-    const user = userEvent.setup()
-    renderAppAt('/')
+  it("navigates between pages via the nav links", async () => {
+    const user = userEvent.setup();
+    renderAppAt("/");
 
-    await user.click(
-      screen.getByRole('link', { name: 'Администрирование' }),
-    )
+    await user.click(screen.getByRole("link", { name: "Администрирование" }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Администрирование' }),
-    ).toBeInTheDocument()
-  })
-})
+    expect(await screen.findByRole("heading", { name: "Администрирование" })).toBeInTheDocument();
+  });
+});
