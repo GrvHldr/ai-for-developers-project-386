@@ -1,0 +1,8 @@
+node_modules/
+dist/
+bin/
+*.log
+.DS_Store
+.env
+api/tsp-output/
+server/call-calendar-server

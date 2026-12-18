@@ -1,0 +1,6 @@
+# TypeSpec configuration: compile the contract into an OpenAPI 3.x specification.
+emit:
+  - "@typespec/openapi3"
+options:
+  "@typespec/openapi3":
+    emitter-output-dir: "{output-dir}"

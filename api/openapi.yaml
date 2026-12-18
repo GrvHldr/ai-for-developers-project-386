@@ -1,0 +1,242 @@
+openapi: 3.0.0
+info:
+  title: Call Booking Calendar API
+  description: |-
+    Call Booking Calendar API.
+
+    A minimal booking service: the calendar owner publishes meeting types,
+    guests reserve free time slots without registration.
+  version: 0.0.0
+tags: []
+paths:
+  /bookings:
+    post:
+      operationId: createBooking
+      description: Reserve a free slot on behalf of a guest.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
+  /dates/{date}/slots:
+    get:
+      operationId: listSlots
+      description: |-
+        List free slots for a given date.
+        Slots are derived from the meeting type duration and the owner's
+        working hours. Only dates inside the booking window have slots.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: meetingTypeId
+          in: query
+          required: true
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Slot'
+  /events:
+    get:
+      operationId: listEvents
+      description: List upcoming booked events. Owner-only operation.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+  /healthz:
+    get:
+      operationId: healthz
+      description: Liveness probe used by smoke tests.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /meeting-types:
+    get:
+      operationId: listMeetingTypes
+      description: List all meeting types available for booking.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+    post:
+      operationId: createMeetingType
+      description: Create a new meeting type. Owner-only operation.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingTypeInput'
+components:
+  schemas:
+    BookingInput:
+      type: object
+      required:
+        - slotId
+        - guestName
+        - guestEmail
+      properties:
+        slotId:
+          type: string
+          description: Identifier of the slot to reserve.
+        guestName:
+          type: string
+          description: Guest name.
+        guestEmail:
+          type: string
+          description: Guest email.
+      description: Payload used by a guest to reserve a free slot.
+    Event:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - createdAt
+        - startsAt
+        - durationMinutes
+        - guestName
+        - guestEmail
+      properties:
+        id:
+          type: string
+          description: Unique identifier assigned by the server.
+        meetingTypeId:
+          type: string
+          description: Identifier of the booked meeting type.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the booking was created.
+        startsAt:
+          type: string
+          format: date-time
+          description: When the call starts.
+        durationMinutes:
+          type: integer
+          format: int32
+          description: Duration in minutes, inherited from the meeting type.
+        guestName:
+          type: string
+          description: Guest name provided at booking time.
+        guestEmail:
+          type: string
+          description: Guest email provided at booking time.
+      description: A booked call created when a guest reserves a slot.
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+      description: Liveness status reported by the health check endpoint.
+    MeetingType:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          description: Unique identifier assigned by the server.
+        name:
+          type: string
+          description: Short human-readable name, for example "Intro call".
+        description:
+          type: string
+          description: Free-form description shown to guests.
+        durationMinutes:
+          type: integer
+          format: int32
+          description: Duration of meetings of this type, in minutes.
+      description: A kind of call that guests can book, defined by the calendar owner.
+    MeetingTypeInput:
+      type: object
+      required:
+        - name
+        - description
+        - durationMinutes
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+      description: Payload for creating a new meeting type (owner only).
+    Slot:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - startsAt
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the slot.
+        meetingTypeId:
+          type: string
+          description: Identifier of the meeting type the slot is derived from.
+        startsAt:
+          type: string
+          format: date-time
+          description: Slot start time.
+        durationMinutes:
+          type: integer
+          format: int32
+          description: Slot duration in minutes, equal to the meeting type duration.
+      description: A bookable time interval generated from a meeting type.
+servers:
+  - url: http://localhost:8080
+    description: Local development server.
+    variables: {}

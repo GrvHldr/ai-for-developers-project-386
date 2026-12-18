@@ -1,0 +1,16 @@
+{
+  "name": "call-booking-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeSpec API contract for the Call Booking Calendar service.",
+  "type": "module",
+  "scripts": {
+    "generate": "tsp compile . --output-dir ."
+  },
+  "dependencies": {
+    "@typespec/compiler": "^1.19.0",
+    "@typespec/http": "^1.19.0",
+    "@typespec/openapi": "^1.19.0",
+    "@typespec/openapi3": "^1.19.0"
+  }
+}

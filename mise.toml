@@ -1,0 +1,17 @@
+# Tool versions managed by mise (https://mise.jdx.dev/)
+[tools]
+go = "1.26"
+node = "26"
+golangci-lint = "2.15"
+
+[tasks.lint]
+description = "Run linters (golangci-lint for backend, oxlint for frontend)"
+run = "make lint"
+
+[tasks.test]
+description = "Run tests"
+run = "make test"
+
+[tasks.check]
+description = "Run all checks: lint and tests"
+depends = ["lint", "test"]

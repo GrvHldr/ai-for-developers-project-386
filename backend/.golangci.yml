@@ -1,0 +1,2 @@
+# golangci-lint configuration for the backend.
+version: "2"

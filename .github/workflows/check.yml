@@ -1,0 +1,31 @@
+# Lint and test the project on every push.
+# The auto-generated hexlet-check.yml runs alongside this workflow —
+# do not modify it.
+name: check
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Install Go, Node and golangci-lint pinned in mise.toml.
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Run checks
+        run: make check
