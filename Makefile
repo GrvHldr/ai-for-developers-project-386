@@ -57,8 +57,8 @@ test-frontend: ## Run frontend tests
 
 check: lint test check-commits secrets govulncheck osv typos jactionlint ## Run all checks (lint, tests, secrets, vulnerabilities)
 
-check-commits: ## Check that commits since the last tag follow Conventional Commits
-	npx --no-install commitlint --from $(shell git describe --tags --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD) --to HEAD
+check-commits: ## Check that commits since the quality-gates-start tag follow Conventional Commits
+	npx --no-install commitlint --from quality-gates-start --to HEAD
 
 secrets: ## Scan the working tree and git history for committed secrets
 	mise exec -- betterleaks fs . --config betterleaks.toml

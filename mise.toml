@@ -25,5 +25,5 @@ description = "Run tests"
 run = "make test"
 
 [tasks.check]
-description = "Run all checks: lint and tests"
-depends = ["lint", "test"]
+description = "Run all checks: lint, tests, secrets, vulnerabilities"
+run = "make check"
