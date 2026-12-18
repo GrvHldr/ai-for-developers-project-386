@@ -8,6 +8,7 @@ help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 install: ## Install dependencies for all parts of the project
+	npm ci
 	cd api && npm ci
 	cd backend && go mod download
 	cd frontend && npm ci
