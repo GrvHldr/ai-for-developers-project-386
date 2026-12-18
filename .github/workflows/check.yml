@@ -21,6 +21,10 @@ jobs:
     permissions: {} # read-only contents access is enough: no GITHUB_TOKEN use here
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Full history so commitlint can check the range from the
+          # quality-gates-start tag.
+          fetch-depth: 0
 
       # Install Go, Node and the pinned linters from mise.toml.
       # The cache is disabled so a poisoned cache entry cannot reach this job.
@@ -30,6 +34,10 @@ jobs:
 
       - name: Install dependencies
         run: make install
+
+      # Generated OpenAPI, Go stubs and TS SDK must match the committed ones.
+      - name: Verify generated code
+        run: make verify-generated
 
       - name: Run checks
         run: make check

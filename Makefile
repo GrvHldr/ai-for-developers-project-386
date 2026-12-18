@@ -24,6 +24,12 @@ dev-frontend: ## Run the frontend dev server on :5173
 
 generate: generate-api generate-backend generate-frontend ## Regenerate all API artifacts (OpenAPI, Go stubs, TS SDK)
 
+verify-generated: ## Fail if generated artifacts differ from the committed ones
+	$(MAKE) generate
+	@git diff --exit-code -- api/openapi.yaml backend/internal/httpapi/gen frontend/src/api \
+		|| (echo "Generated artifacts are out of date. Run 'make generate' and commit the result." && exit 1) \
+		&& test -z "$$(git status --porcelain -- api/openapi.yaml backend/internal/httpapi/gen frontend/src/api)"
+
 generate-api: ## Compile the TypeSpec contract into an OpenAPI specification
 	cd api && npm run generate
 
