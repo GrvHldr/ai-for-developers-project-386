@@ -2,7 +2,7 @@
 # Run `make help` to list available targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev dev-backend dev-frontend generate generate-api generate-backend generate-frontend lint lint-backend lint-frontend test check build
+.PHONY: help install dev dev-backend dev-frontend generate generate-api generate-backend generate-frontend lint lint-backend lint-frontend test test-backend test-frontend check build
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -40,8 +40,13 @@ lint-backend: ## Lint the backend with golangci-lint
 lint-frontend: ## Lint the frontend with oxlint
 	cd frontend && npm run lint
 
-test: ## Run backend tests
+test: test-backend test-frontend ## Run backend and frontend tests
+
+test-backend: ## Run backend tests
 	cd backend && go test ./...
+
+test-frontend: ## Run frontend tests
+	cd frontend && npm run test
 
 check: lint test ## Run all checks (lint + tests)
 
