@@ -1,0 +1,56 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+// Fast, per-file checks. Binaries are pinned in mise.toml; hk runs them
+// but does not install them. The same checks run in CI via `make check`.
+local linters = new Mapping<String, Step> {
+  ["oxlint"] = Builtins.ox_lint
+  ["oxfmt"] = (Builtins.oxfmt) {
+    // Limit the formatter to code files; YAML/JSON/Markdown layout is
+    // left to the tools that own those files. Generated code is excluded
+    // in .oxfmtrc.json files (root and frontend/).
+    glob = List("**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs", "**/*.css")
+    exclude = List("**/src/api/gen/**", "**/components/ui/**", "**/tsp-output/**", "**/dist/**")
+  }
+  ["golangci-lint"] = Builtins.golangci_lint
+  ["typos"] = Builtins.typos
+  ["jactionlint"] = Builtins.jactionlint
+  // secrets: scan changed files on commit; the full working-tree and
+  // history scan runs in `make secrets` (pre-push and CI).
+  ["betterleaks"] = (Builtins.betterleaks) {
+    check = new CommandSpec {
+      command = "betterleaks fs {{files}} --config betterleaks.toml"
+      effect = "read"
+    }
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps = linters
+  }
+  ["fix"] {
+    fix = true
+    steps = linters
+  }
+  ["check"] {
+    steps = linters
+  }
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+  // Slow, whole-project tier: everything except the network-dependent
+  // scans, which CI owns. Hooks are bypassable with --no-verify, so CI
+  // (make check) remains the real gate.
+  ["pre-push"] {
+    steps {
+      ["lint-and-test"] {
+        check = "make lint test"
+      }
+    }
+  }
+}
