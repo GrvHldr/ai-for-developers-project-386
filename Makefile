@@ -2,7 +2,7 @@
 # Run `make help` to list available targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev dev-backend dev-frontend generate generate-api generate-backend generate-frontend lint lint-backend lint-frontend test test-backend test-frontend check build
+.PHONY: help install dev dev-backend dev-frontend generate generate-api generate-backend generate-frontend lint lint-backend lint-frontend lint-typecheck test test-backend test-frontend check check-commits verify-generated secrets govulncheck osv build
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -33,13 +33,16 @@ generate-backend: ## Generate Go server stubs from the OpenAPI specification
 generate-frontend: ## Generate the TypeScript SDK from the OpenAPI specification
 	cd frontend && npm run generate:api
 
-lint: lint-backend lint-frontend ## Run all linters
+lint: lint-backend lint-frontend lint-typecheck ## Run all linters
 
 lint-backend: ## Lint the backend with golangci-lint
 	cd backend && golangci-lint run ./...
 
 lint-frontend: ## Lint the frontend with oxlint
 	cd frontend && npm run lint
+
+lint-typecheck: ## Type-check the frontend with tsc (strictness of the existing tsconfig)
+	cd frontend && npm run typecheck
 
 test: test-backend test-frontend ## Run backend and frontend tests
 
