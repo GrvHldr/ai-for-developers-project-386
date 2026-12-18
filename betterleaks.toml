@@ -1,0 +1,17 @@
+# Secrets scanning configuration for betterleaks (https://github.com/betterleaks/betterleaks).
+# Extends the embedded default rule set; the global prefilter OR-combines with
+# the base prefilter and skips paths that are not part of the tracked source:
+# git internals, build output and dependency directories.
+title = "ai-for-developers-project-386"
+
+prefilter = '''
+matchesAny(attributes["path"], [
+  `(?:^|/)\.git(?:/|$)`,
+  `(?:^|/)backend/bin(?:/|$)`,
+  `(?:^|/)frontend/dist(?:/|$)`,
+  `(?:^|/)api/tsp-output(?:/|$)`,  `(?:^|/)node_modules(?:/|$)`,
+])
+'''
+
+[extend]
+useDefault = true
