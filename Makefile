@@ -61,7 +61,7 @@ test-backend: ## Run backend tests
 test-frontend: ## Run frontend tests
 	cd frontend && npm run test
 
-check: lint test check-commits secrets govulncheck osv typos jactionlint ## Run all checks (lint, tests, secrets, vulnerabilities)
+check: lint test check-commits secrets govulncheck osv typos agnix jactionlint ## Run all checks (lint, tests, secrets, vulnerabilities)
 
 check-commits: ## Check that commits since the quality-gates-start tag follow Conventional Commits
 	npx --no-install commitlint --from quality-gates-start --to HEAD
@@ -78,6 +78,9 @@ osv: ## Check npm lockfiles for known vulnerabilities
 
 typos: ## Spell-check source and docs
 	mise exec -- typos --format brief .
+
+agnix: ## Lint agent instruction files (AGENTS.md)
+	npx --no-install agnix AGENTS.md
 
 jactionlint: ## Lint GitHub Actions workflows
 	mise exec -- jactionlint .github/workflows/*.yml
