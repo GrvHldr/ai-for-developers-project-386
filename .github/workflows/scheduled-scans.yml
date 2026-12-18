@@ -1,0 +1,35 @@
+# Weekly scans that depend on external data (vulnerability databases).
+# These also run on every push via make check, but a new advisory must
+# fail the build without any change on the repository's side, so they
+# run on a schedule too.
+name: scheduled-scans
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions: {} # read-only contents access is enough
+
+jobs:
+  scans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
+        with:
+          cache: false
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Scan working tree and git history for secrets
+        run: make secrets
+
+      - name: Scan Go dependencies for known vulnerabilities
+        run: make govulncheck
+
+      - name: Scan npm lockfiles for known vulnerabilities
+        run: make osv
