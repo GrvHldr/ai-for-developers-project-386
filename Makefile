@@ -55,7 +55,26 @@ test-backend: ## Run backend tests
 test-frontend: ## Run frontend tests
 	cd frontend && npm run test
 
-check: lint test ## Run all checks (lint + tests)
+check: lint test check-commits secrets govulncheck osv typos jactionlint ## Run all checks (lint, tests, secrets, vulnerabilities)
+
+check-commits: ## Check that commits since the last tag follow Conventional Commits
+	npx --no-install commitlint --from $(shell git describe --tags --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD) --to HEAD
+
+secrets: ## Scan the working tree and git history for committed secrets
+	mise exec -- betterleaks fs . --config betterleaks.toml
+	mise exec -- betterleaks git . --config betterleaks.toml
+
+govulncheck: ## Check Go dependencies for known vulnerabilities in code that is actually called
+	cd backend && mise exec -- govulncheck ./...
+
+osv: ## Check npm lockfiles for known vulnerabilities
+	mise exec -- osv-scanner scan --lockfile api/package-lock.json --lockfile frontend/package-lock.json
+
+typos: ## Spell-check source and docs
+	mise exec -- typos --format brief .
+
+jactionlint: ## Lint GitHub Actions workflows
+	mise exec -- jactionlint .github/workflows/*.yml
 
 build: ## Build production artifacts
 	cd backend && go build -o bin/server ./cmd/server
