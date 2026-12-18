@@ -1,0 +1,10 @@
+// TypeSpec packages are used through main.tsp imports and the
+// @typespec/openapi3 emitter in tspconfig.yaml. Knip parses JS/TS only
+// and cannot see them, so they are ignored with this reason.
+{
+  "ignoreDependencies": [
+    "@typespec/http",
+    "@typespec/openapi",
+    "@typespec/openapi3",
+  ],
+}

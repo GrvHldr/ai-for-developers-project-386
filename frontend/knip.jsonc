@@ -1,0 +1,7 @@
+// Generated code is excluded:
+// - src/api/gen/** is the openapi-ts SDK generated from api/openapi.yaml
+// - src/components/ui/** are shadcn/ui scaffolds; their exports are
+//   component library surface, not dead code
+{
+  "ignore": ["src/api/gen/**", "src/components/ui/**"],
+}
