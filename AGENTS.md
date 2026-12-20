@@ -69,3 +69,22 @@ hexlet/project-action and must not be edited.
 
 Commit messages follow Conventional Commits. History before the
 `quality-gates-start` tag predates this rule and is exempt.
+
+## Agent skills
+
+### Issue tracker
+
+Issues for this repo are tracked in GitHub Issues
+(`GrvHldr/ai-for-developers-project-386`) via the `gh` CLI. See
+`docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical triage roles are used as-is: `needs-triage`,
+`needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See
+`docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: `GLOSSARY.md` at the repo root and `docs/adr/`,
+created lazily by `/domain-modeling`. See `docs/agents/domain.md`.
