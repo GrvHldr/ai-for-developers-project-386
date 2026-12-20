@@ -44,8 +44,10 @@ appointments must never overlap — including two concurrent booking
 requests — though one may start exactly when the previous ends,
 regardless of appointment type; the booking window is 14 days and shifts
 with time; slots tile the owner's working day back to back, the first
-starting at `OWNER_WORK_START` and the last ending at `OWNER_WORK_END`,
-each slot as long as its appointment type; an appointment is created
+starting at `OWNER_WORK_START`, each slot as long as its appointment
+type; a slot that would end after `OWNER_WORK_END` is not offered to
+guests, so the last offered slot ends at or before `OWNER_WORK_END`;
+an appointment is created
 automatically when a guest books a slot and inherits its duration from
 the type; past days are unselectable and only future free slots are
 listed; dates and slots are shown in the guest's browser timezone; the
