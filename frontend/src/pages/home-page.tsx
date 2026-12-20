@@ -1,85 +1,86 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { listAppointmentTypes } from "@/api/gen";
-import type { AppointmentType } from "@/api/gen";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-// Home page: lists appointment types a guest can book.
-// TODO: the backend returns an empty list until appointment type creation
-// is implemented by the owner.
+// Landing page: introduces the service and leads to the booking flow
+// (appointment type → day → form). Fully static: no API requests, so it
+// renders even without a running backend.
+const features = [
+  "Выбор типа встречи и удобного времени",
+  "Быстрое бронирование: достаточно имени и email — свободный слот сразу закрепится за вами",
+  "Управление типами встреч и просмотр предстоящих записей в админке",
+];
+
+const steps = [
+  {
+    title: "Выберите тип встречи",
+    description: "Определитесь с форматом и длительностью разговора",
+  },
+  {
+    title: "Выберите день и время",
+    description: "Свободные слоты доступны на ближайшие две недели",
+  },
+  {
+    title: "Оставьте имя и email",
+    description: "Регистрация не требуется, слот закрепится за вами",
+  },
+];
+
+const facts = ["Без регистрации", "Окно записи — 14 дней", "Даты и время — в вашем часовом поясе"];
+
 export function HomePage() {
-  const [appointmentTypes, setAppointmentTypes] = useState<AppointmentType[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    listAppointmentTypes().then(({ data, error }) => {
-      if (error) {
-        setError("Не удалось загрузить типы встреч");
-      } else {
-        setAppointmentTypes(data ?? []);
-      }
-      setLoading(false);
-    });
-  }, []);
-
   return (
-    <section className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Выберите тип встречи</h1>
-        <p className="text-sm text-muted-foreground">
-          Запишитесь на звонок в свободное время владельца календаря
-        </p>
+    <section className="space-y-10">
+      <div className="grid items-center gap-8 md:grid-cols-2">
+        <div className="space-y-4">
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Запишитесь на звонок в удобное время
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            Выберите тип встречи, день и свободный слот — без регистрации
+          </p>
+          <Button asChild>
+            <Link to="/types">Записаться на звонок</Link>
+          </Button>
+        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Возможности</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+              {features.map((feature) => (
+                <li key={feature}>{feature}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       </div>
 
-      {loading && <p className="text-sm text-muted-foreground">Загрузка…</p>}
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight">Как это работает</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {steps.map((step, index) => (
+            <Card key={step.title}>
+              <CardHeader>
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Шаг {index + 1}
+                </p>
+                <CardTitle>{step.title}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">{step.description}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
 
-      {error && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{error}</CardTitle>
-            <CardDescription>Проверьте, что backend-сервер запущен</CardDescription>
-          </CardHeader>
-        </Card>
-      )}
-
-      {!loading && !error && appointmentTypes.length === 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Пока нет доступных типов встреч</CardTitle>
-            <CardDescription>
-              Владелец календаря ещё не создал ни одного типа встречи
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {appointmentTypes.map((appointmentType) => (
-          <Card key={appointmentType.id}>
-            <CardHeader>
-              <CardTitle>{appointmentType.name}</CardTitle>
-              <CardDescription>{appointmentType.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Длительность: {appointmentType.durationMinutes} минут
-              </p>
-            </CardContent>
-            <CardFooter>
-              <Button asChild>
-                <Link to={`/dates?appointmentTypeId=${appointmentType.id}`}>Выбрать время</Link>
-              </Button>
-            </CardFooter>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {facts.map((fact) => (
+          <Card key={fact}>
+            <CardContent className="text-sm font-medium">{fact}</CardContent>
           </Card>
         ))}
       </div>

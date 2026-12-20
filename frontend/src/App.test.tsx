@@ -21,8 +21,16 @@ function renderAppAt(path: string) {
 }
 
 describe("App routing", () => {
-  it('renders the home page at "/"', () => {
+  it('renders the landing page at "/"', () => {
     renderAppAt("/");
+
+    expect(
+      screen.getByRole("heading", { name: "Запишитесь на звонок в удобное время" }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the appointment types page at "/types"', () => {
+    renderAppAt("/types");
 
     expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
   });
@@ -48,7 +56,7 @@ describe("App routing", () => {
   it("shows the shared navigation on every route", () => {
     renderAppAt("/dates");
 
-    expect(screen.getByText("Календарь звонков")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Календарь звонков" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Запись" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Администрирование" })).toBeInTheDocument();
   });
@@ -60,5 +68,16 @@ describe("App routing", () => {
     await user.click(screen.getByRole("link", { name: "Администрирование" }));
 
     expect(await screen.findByRole("heading", { name: "Администрирование" })).toBeInTheDocument();
+  });
+
+  it("navigates to the booking flow via the landing page CTA", async () => {
+    const user = userEvent.setup();
+    renderAppAt("/");
+
+    await user.click(screen.getByRole("link", { name: "Записаться на звонок" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Выберите тип встречи" }),
+    ).toBeInTheDocument();
   });
 });
