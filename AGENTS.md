@@ -1,5 +1,7 @@
 # AGENTS.md
 
+## Overview
+
 Call Booking Calendar: Go backend (`backend/`), React + TypeScript frontend
 (`frontend/`), TypeSpec API contract compiled to OpenAPI (`api/`). All state
 lives in memory (no database, no auth); data is lost on restart.
@@ -7,25 +9,19 @@ lives in memory (no database, no auth); data is lost on restart.
 ## Checks
 
 Run `mise run check` (it runs `make check`) before you consider a change
-done. It must pass: golangci-lint, `go mod tidy -diff`, oxlint, `tsc -b`,
-backend and frontend tests, secrets scan (betterleaks), vulnerability scans
-(govulncheck, osv-scanner), spell check (typos), GitHub Actions lint
-(jactionlint), Conventional Commits (commitlint) and agnix, which lints
-this very file.
+done; it must pass. `make help` lists everything it runs — lint, tests,
+secrets and vulnerability scans, commit and workflow linting; agnix lints
+this very file, so edits here are gated too.
 
 ## API contract pipeline
 
 `api/main.tsp` is the source of truth for the API. To change the API: edit
 `main.tsp`, run `make generate`, update the handler methods in
 `backend/internal/httpapi/server.go` to match the regenerated
-`gen.ServerInterface` (the build breaks otherwise), and commit all
-artifacts:
-
-- `api/openapi.yaml` — generated from the TypeSpec contract (`make generate-api`)
-- `backend/internal/httpapi/gen/` — chi server stubs and models (`make generate-backend`)
-- `frontend/src/api/gen/` — TypeScript SDK (`make generate-frontend`)
-
-Never edit these by hand, nor `api/tsp-output/**` (TypeSpec compiler output).
+`gen.ServerInterface` (the build breaks otherwise), and commit all three
+artifacts: `api/openapi.yaml`, `backend/internal/httpapi/gen/`,
+`frontend/src/api/gen/`. Regenerate rather than hand-edit any of them or
+`api/tsp-output/**`.
 
 Routing: TypeSpec routes such as `/healthz` are mounted under the `/api`
 prefix (`backend/cmd/server/main.go`); the frontend SDK uses a relative
@@ -34,35 +30,30 @@ prefix (`backend/cmd/server/main.go`); the frontend SDK uses a relative
 
 ## Environment
 
-The backend does not load `.env` files: `backend/internal/config/config.go`
-reads plain environment variables with defaults (`PORT`, `OWNER_NAME`,
-`OWNER_WORK_START`, `OWNER_WORK_END`; see `.env.example`). Override with
+The backend does not load `.env` files: it reads plain environment
+variables (see `.env.example` for names and defaults). Override with
 `env $(cat .env) make dev-backend` or exported variables.
 
 ## Domain rules
 
 `README.md` is in Russian; the invariants that shape implementation: events
-must never overlap — including two concurrent booking requests; the booking
-window is 14 days; the owner is a single identity set via configuration,
-not a user account.
+must never overlap — including two concurrent booking requests — though an
+event may start exactly when the previous ends; the booking window is 14
+days; the owner is a single identity set via configuration, not a user
+account.
 
 ## Frontend notes
 
-- shadcn/ui components in `src/components/ui/**` are scaffolded by the
-  shadcn CLI (MCP server configured in `opencode.json`); use the CLI for
-  new components — oxfmt excludes that directory and oxlint relaxes
-  `only-export-components` there.
-- Tests: vitest (jsdom, globals enabled, setup in
-  `frontend/src/test/setup.ts`); watch mode:
-  `cd frontend && npm run test:watch`.
+Scaffold shadcn/ui components in `src/components/ui/**` with the shadcn CLI
+(MCP server configured in `opencode.json`), never by hand — formatters and
+linters treat that directory as generated code.
 
 ## Toolchain and hooks
 
-Tool versions are pinned in `mise.toml` (Go, Node, all linters and
-scanners) and expected on PATH via mise; `make install` only installs
-project dependencies. hk (`hk.pkl`) auto-fixes and lints staged files on
-commit and runs `make lint test` on push; hooks are bypassable, CI remains
-the real gate.
+Tools are pinned in `mise.toml` and expected on PATH via mise; `make install`
+only installs project dependencies. hk (`hk.pkl`) auto-fixes staged files on
+commit and runs `make lint test` on push; hooks are bypassable, so CI
+(`make check`) remains the real gate.
 
 ## Lint rules
 
