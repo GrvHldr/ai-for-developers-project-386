@@ -29,9 +29,9 @@ func (s *Server) Healthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, gen.HealthStatus{Status: "ok"})
 }
 
-// ListMeetingTypes returns all meeting types.
-func (s *Server) ListMeetingTypes(w http.ResponseWriter, r *http.Request) {
-	types, err := s.store.ListMeetingTypes(r.Context())
+// ListAppointmentTypes returns all appointment types.
+func (s *Server) ListAppointmentTypes(w http.ResponseWriter, r *http.Request) {
+	types, err := s.store.ListAppointmentTypes(r.Context())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -41,7 +41,7 @@ func (s *Server) ListMeetingTypes(w http.ResponseWriter, r *http.Request) {
 
 // ListSlots returns free slots for the requested date.
 func (s *Server) ListSlots(w http.ResponseWriter, r *http.Request, date openapi_types.Date, params gen.ListSlotsParams) {
-	slots, err := s.store.ListSlots(r.Context(), date, params.MeetingTypeId)
+	slots, err := s.store.ListSlots(r.Context(), date, params.AppointmentTypeId)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -49,28 +49,28 @@ func (s *Server) ListSlots(w http.ResponseWriter, r *http.Request, date openapi_
 	writeJSON(w, http.StatusOK, slots)
 }
 
-// ListEvents returns booked events.
-func (s *Server) ListEvents(w http.ResponseWriter, r *http.Request) {
-	events, err := s.store.ListEvents(r.Context())
+// ListAppointments returns booked appointments.
+func (s *Server) ListAppointments(w http.ResponseWriter, r *http.Request) {
+	appointments, err := s.store.ListAppointments(r.Context())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, events)
+	writeJSON(w, http.StatusOK, appointments)
 }
 
-// CreateMeetingType is not implemented yet.
+// CreateAppointmentType is not implemented yet.
 //
 // TODO: decode the request body, validate the payload and persist
-// the meeting type through the store.
-func (s *Server) CreateMeetingType(w http.ResponseWriter, _ *http.Request) {
+// the appointment type through the store.
+func (s *Server) CreateAppointmentType(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // CreateBooking is not implemented yet.
 //
 // TODO: decode the request body, reserve the slot through the store
-// and return the created event.
+// and return the created appointment.
 func (s *Server) CreateBooking(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }

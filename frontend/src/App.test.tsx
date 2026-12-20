@@ -8,8 +8,8 @@ import App from "./App";
 // stay offline and deterministic; request-level assertions arrive with
 // MSW once the booking flow is wired to the API.
 vi.mock("@/api/gen", () => ({
-  listMeetingTypes: vi.fn(() => Promise.resolve({ data: [], error: null })),
-  listEvents: vi.fn(() => Promise.resolve({ data: [], error: null })),
+  listAppointmentTypes: vi.fn(() => Promise.resolve({ data: [], error: null })),
+  listAppointments: vi.fn(() => Promise.resolve({ data: [], error: null })),
 }));
 
 function renderAppAt(path: string) {

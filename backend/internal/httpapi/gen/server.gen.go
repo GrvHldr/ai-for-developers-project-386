@@ -21,6 +21,52 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Appointment An appointment created automatically when a guest reserves a slot.
+type Appointment struct {
+	// AppointmentTypeId Identifier of the booked appointment type.
+	AppointmentTypeId string `json:"appointmentTypeId"`
+
+	// CreatedAt When the booking was created.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DurationMinutes Duration in minutes, inherited from the appointment type.
+	DurationMinutes int32 `json:"durationMinutes"`
+
+	// GuestEmail Guest email provided at booking time.
+	GuestEmail string `json:"guestEmail"`
+
+	// GuestName Guest name provided at booking time.
+	GuestName string `json:"guestName"`
+
+	// Id Unique identifier assigned by the server.
+	Id string `json:"id"`
+
+	// StartsAt When the appointment starts.
+	StartsAt time.Time `json:"startsAt"`
+}
+
+// AppointmentType A kind of call that guests can book, defined by the calendar owner.
+type AppointmentType struct {
+	// Description Free-form description shown to guests.
+	Description string `json:"description"`
+
+	// DurationMinutes Duration of appointments of this type, in minutes.
+	DurationMinutes int32 `json:"durationMinutes"`
+
+	// Id Unique identifier assigned by the server.
+	Id string `json:"id"`
+
+	// Name Short human-readable name, for example "Intro call".
+	Name string `json:"name"`
+}
+
+// AppointmentTypeInput Payload for creating a new appointment type (owner only).
+type AppointmentTypeInput struct {
+	Description     string `json:"description"`
+	DurationMinutes int32  `json:"durationMinutes"`
+	Name            string `json:"name"`
+}
+
 // BookingInput Payload used by a guest to reserve a free slot.
 type BookingInput struct {
 	// GuestEmail Guest email.
@@ -33,67 +79,21 @@ type BookingInput struct {
 	SlotId string `json:"slotId"`
 }
 
-// Event A booked call created when a guest reserves a slot.
-type Event struct {
-	// CreatedAt When the booking was created.
-	CreatedAt time.Time `json:"createdAt"`
-
-	// DurationMinutes Duration in minutes, inherited from the meeting type.
-	DurationMinutes int32 `json:"durationMinutes"`
-
-	// GuestEmail Guest email provided at booking time.
-	GuestEmail string `json:"guestEmail"`
-
-	// GuestName Guest name provided at booking time.
-	GuestName string `json:"guestName"`
-
-	// Id Unique identifier assigned by the server.
-	Id string `json:"id"`
-
-	// MeetingTypeId Identifier of the booked meeting type.
-	MeetingTypeId string `json:"meetingTypeId"`
-
-	// StartsAt When the call starts.
-	StartsAt time.Time `json:"startsAt"`
-}
-
 // HealthStatus Liveness status reported by the health check endpoint.
 type HealthStatus struct {
 	Status string `json:"status"`
 }
 
-// MeetingType A kind of call that guests can book, defined by the calendar owner.
-type MeetingType struct {
-	// Description Free-form description shown to guests.
-	Description string `json:"description"`
-
-	// DurationMinutes Duration of meetings of this type, in minutes.
-	DurationMinutes int32 `json:"durationMinutes"`
-
-	// Id Unique identifier assigned by the server.
-	Id string `json:"id"`
-
-	// Name Short human-readable name, for example "Intro call".
-	Name string `json:"name"`
-}
-
-// MeetingTypeInput Payload for creating a new meeting type (owner only).
-type MeetingTypeInput struct {
-	Description     string `json:"description"`
-	DurationMinutes int32  `json:"durationMinutes"`
-	Name            string `json:"name"`
-}
-
-// Slot A bookable time interval generated from a meeting type.
+// Slot A bookable time interval generated from an appointment type.
 type Slot struct {
-	// DurationMinutes Slot duration in minutes, equal to the meeting type duration.
+	// AppointmentTypeId Identifier of the appointment type the slot is derived from.
+	AppointmentTypeId string `json:"appointmentTypeId"`
+
+	// DurationMinutes Slot duration in minutes, equal to the appointment type duration.
 	DurationMinutes int32 `json:"durationMinutes"`
 
 	// Id Unique identifier of the slot.
 	Id string `json:"id"`
-
-	// MeetingTypeId Identifier of the meeting type the slot is derived from.
-	MeetingTypeId string `json:"meetingTypeId"`
 
 	// StartsAt Slot start time.
 	StartsAt time.Time `json:"startsAt"`
@@ -101,17 +101,26 @@ type Slot struct {
 
 // ListSlotsParams defines parameters for ListSlots.
 type ListSlotsParams struct {
-	MeetingTypeId string `form:"meetingTypeId" json:"meetingTypeId"`
+	AppointmentTypeId string `form:"appointmentTypeId" json:"appointmentTypeId"`
 }
+
+// CreateAppointmentTypeJSONRequestBody defines body for CreateAppointmentType for application/json ContentType.
+type CreateAppointmentTypeJSONRequestBody = AppointmentTypeInput
 
 // CreateBookingJSONRequestBody defines body for CreateBooking for application/json ContentType.
 type CreateBookingJSONRequestBody = BookingInput
 
-// CreateMeetingTypeJSONRequestBody defines body for CreateMeetingType for application/json ContentType.
-type CreateMeetingTypeJSONRequestBody = MeetingTypeInput
-
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (GET /appointment-types)
+	ListAppointmentTypes(w http.ResponseWriter, r *http.Request)
+
+	// (POST /appointment-types)
+	CreateAppointmentType(w http.ResponseWriter, r *http.Request)
+
+	// (GET /appointments)
+	ListAppointments(w http.ResponseWriter, r *http.Request)
 
 	// (POST /bookings)
 	CreateBooking(w http.ResponseWriter, r *http.Request)
@@ -119,21 +128,27 @@ type ServerInterface interface {
 	// (GET /dates/{date}/slots)
 	ListSlots(w http.ResponseWriter, r *http.Request, date openapi_types.Date, params ListSlotsParams)
 
-	// (GET /events)
-	ListEvents(w http.ResponseWriter, r *http.Request)
-
 	// (GET /healthz)
 	Healthz(w http.ResponseWriter, r *http.Request)
-
-	// (GET /meeting-types)
-	ListMeetingTypes(w http.ResponseWriter, r *http.Request)
-
-	// (POST /meeting-types)
-	CreateMeetingType(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// (GET /appointment-types)
+func (_ Unimplemented) ListAppointmentTypes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /appointment-types)
+func (_ Unimplemented) CreateAppointmentType(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /appointments)
+func (_ Unimplemented) ListAppointments(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // (POST /bookings)
 func (_ Unimplemented) CreateBooking(w http.ResponseWriter, r *http.Request) {
@@ -145,23 +160,8 @@ func (_ Unimplemented) ListSlots(w http.ResponseWriter, r *http.Request, date op
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /events)
-func (_ Unimplemented) ListEvents(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // (GET /healthz)
 func (_ Unimplemented) Healthz(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /meeting-types)
-func (_ Unimplemented) ListMeetingTypes(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /meeting-types)
-func (_ Unimplemented) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -173,6 +173,48 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAppointmentTypes operation middleware
+func (siw *ServerInterfaceWrapper) ListAppointmentTypes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAppointmentTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAppointmentType operation middleware
+func (siw *ServerInterfaceWrapper) CreateAppointmentType(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAppointmentType(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAppointments operation middleware
+func (siw *ServerInterfaceWrapper) ListAppointments(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAppointments(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // CreateBooking operation middleware
 func (siw *ServerInterfaceWrapper) CreateBooking(w http.ResponseWriter, r *http.Request) {
@@ -206,15 +248,15 @@ func (siw *ServerInterfaceWrapper) ListSlots(w http.ResponseWriter, r *http.Requ
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListSlotsParams
 
-	// ------------- Required query parameter "meetingTypeId" -------------
+	// ------------- Required query parameter "appointmentTypeId" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", false, true, "meetingTypeId", r.URL.Query(), &params.MeetingTypeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", false, true, "appointmentTypeId", r.URL.Query(), &params.AppointmentTypeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "meetingTypeId"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "appointmentTypeId"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "meetingTypeId", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "appointmentTypeId", Err: err})
 		}
 		return
 	}
@@ -230,53 +272,11 @@ func (siw *ServerInterfaceWrapper) ListSlots(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// ListEvents operation middleware
-func (siw *ServerInterfaceWrapper) ListEvents(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListEvents(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // Healthz operation middleware
 func (siw *ServerInterfaceWrapper) Healthz(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Healthz(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListMeetingTypes operation middleware
-func (siw *ServerInterfaceWrapper) ListMeetingTypes(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMeetingTypes(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateMeetingType operation middleware
-func (siw *ServerInterfaceWrapper) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateMeetingType(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -401,22 +401,22 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/appointment-types", wrapper.ListAppointmentTypes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/appointment-types", wrapper.CreateAppointmentType)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/appointments", wrapper.ListAppointments)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/bookings", wrapper.CreateBooking)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/dates/{date}/slots", wrapper.ListSlots)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/events", wrapper.ListEvents)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/healthz", wrapper.Healthz)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/meeting-types", wrapper.ListMeetingTypes)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/meeting-types", wrapper.CreateMeetingType)
 	})
 
 	return r
@@ -427,28 +427,29 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

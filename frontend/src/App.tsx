@@ -7,7 +7,7 @@ import { DayPickerPage } from "@/pages/day-picker-page";
 import { HomePage } from "@/pages/home-page";
 
 // Application routes.
-// TODO: booking pages will receive real route params (meeting type, slot)
+// TODO: booking pages will receive real route params (appointment type, slot)
 // once the booking domain logic is implemented.
 export default function App() {
   return (

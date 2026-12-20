@@ -36,11 +36,20 @@ variables (see `.env.example` for names and defaults). Override with
 
 ## Domain rules
 
-`README.md` is in Russian; the invariants that shape implementation: events
-must never overlap — including two concurrent booking requests — though an
-event may start exactly when the previous ends; the booking window is 14
-days; the owner is a single identity set via configuration, not a user
-account.
+`README.md` is in Russian; its terms map to code names: «тип встречи»
+(appointment-type) → `AppointmentType`, «встреча» (appointment) →
+`Appointment`, «слот» (slot) → `Slot`, «владелец» (admin) → the owner,
+«пользователь» (user) → guest. The invariants that shape implementation:
+appointments must never overlap — including two concurrent booking
+requests — though one may start exactly when the previous ends,
+regardless of appointment type; the booking window is 14 days and shifts
+with time; slots tile the owner's working day back to back, the first
+starting at `OWNER_WORK_START` and the last ending at `OWNER_WORK_END`,
+each slot as long as its appointment type; an appointment is created
+automatically when a guest books a slot and inherits its duration from
+the type; past days are unselectable and only future free slots are
+listed; dates and slots are shown in the guest's browser timezone; the
+owner is a single identity set via configuration, not a user account.
 
 ## Frontend notes
 

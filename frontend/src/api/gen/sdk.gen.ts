@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateBookingData, CreateBookingResponses, CreateMeetingTypeData, CreateMeetingTypeResponses, HealthzData, HealthzResponses, ListEventsData, ListEventsResponses, ListMeetingTypesData, ListMeetingTypesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
+import type { CreateAppointmentTypeData, CreateAppointmentTypeResponses, CreateBookingData, CreateBookingResponses, HealthzData, HealthzResponses, ListAppointmentsData, ListAppointmentsResponses, ListAppointmentTypesData, ListAppointmentTypesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,6 +19,28 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
+ * List all appointment types available for booking.
+ */
+export const listAppointmentTypes = <ThrowOnError extends boolean = false>(options?: Options<ListAppointmentTypesData, ThrowOnError>): RequestResult<ListAppointmentTypesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAppointmentTypesResponses, unknown, ThrowOnError>({ url: '/appointment-types', ...options });
+
+/**
+ * Create a new appointment type. Owner-only operation.
+ */
+export const createAppointmentType = <ThrowOnError extends boolean = false>(options: Options<CreateAppointmentTypeData, ThrowOnError>): RequestResult<CreateAppointmentTypeResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateAppointmentTypeResponses, unknown, ThrowOnError>({
+    url: '/appointment-types',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List upcoming booked appointments. Owner-only operation.
+ */
+export const listAppointments = <ThrowOnError extends boolean = false>(options?: Options<ListAppointmentsData, ThrowOnError>): RequestResult<ListAppointmentsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAppointmentsResponses, unknown, ThrowOnError>({ url: '/appointments', ...options });
+
+/**
  * Reserve a free slot on behalf of a guest.
  */
 export const createBooking = <ThrowOnError extends boolean = false>(options: Options<CreateBookingData, ThrowOnError>): RequestResult<CreateBookingResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateBookingResponses, unknown, ThrowOnError>({
@@ -32,34 +54,12 @@ export const createBooking = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * List free slots for a given date.
- * Slots are derived from the meeting type duration and the owner's
+ * Slots are derived from the appointment type duration and the owner's
  * working hours. Only dates inside the booking window have slots.
  */
 export const listSlots = <ThrowOnError extends boolean = false>(options: Options<ListSlotsData, ThrowOnError>): RequestResult<ListSlotsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListSlotsResponses, unknown, ThrowOnError>({ url: '/dates/{date}/slots', ...options });
 
 /**
- * List upcoming booked events. Owner-only operation.
- */
-export const listEvents = <ThrowOnError extends boolean = false>(options?: Options<ListEventsData, ThrowOnError>): RequestResult<ListEventsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListEventsResponses, unknown, ThrowOnError>({ url: '/events', ...options });
-
-/**
  * Liveness probe used by smoke tests.
  */
 export const healthz = <ThrowOnError extends boolean = false>(options?: Options<HealthzData, ThrowOnError>): RequestResult<HealthzResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthzResponses, unknown, ThrowOnError>({ url: '/healthz', ...options });
-
-/**
- * List all meeting types available for booking.
- */
-export const listMeetingTypes = <ThrowOnError extends boolean = false>(options?: Options<ListMeetingTypesData, ThrowOnError>): RequestResult<ListMeetingTypesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListMeetingTypesResponses, unknown, ThrowOnError>({ url: '/meeting-types', ...options });
-
-/**
- * Create a new meeting type. Owner-only operation.
- */
-export const createMeetingType = <ThrowOnError extends boolean = false>(options: Options<CreateMeetingTypeData, ThrowOnError>): RequestResult<CreateMeetingTypeResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateMeetingTypeResponses, unknown, ThrowOnError>({
-    url: '/meeting-types',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});

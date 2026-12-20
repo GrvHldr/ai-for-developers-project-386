@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { listMeetingTypes } from "@/api/gen";
-import type { MeetingType } from "@/api/gen";
+import { listAppointmentTypes } from "@/api/gen";
+import type { AppointmentType } from "@/api/gen";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,20 +13,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-// Home page: lists meeting types a guest can book.
-// TODO: the backend returns an empty list until meeting type creation
+// Home page: lists appointment types a guest can book.
+// TODO: the backend returns an empty list until appointment type creation
 // is implemented by the owner.
 export function HomePage() {
-  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
+  const [appointmentTypes, setAppointmentTypes] = useState<AppointmentType[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    listMeetingTypes().then(({ data, error }) => {
+    listAppointmentTypes().then(({ data, error }) => {
       if (error) {
         setError("Не удалось загрузить типы встреч");
       } else {
-        setMeetingTypes(data ?? []);
+        setAppointmentTypes(data ?? []);
       }
       setLoading(false);
     });
@@ -52,7 +52,7 @@ export function HomePage() {
         </Card>
       )}
 
-      {!loading && !error && meetingTypes.length === 0 && (
+      {!loading && !error && appointmentTypes.length === 0 && (
         <Card>
           <CardHeader>
             <CardTitle>Пока нет доступных типов встреч</CardTitle>
@@ -64,20 +64,20 @@ export function HomePage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {meetingTypes.map((meetingType) => (
-          <Card key={meetingType.id}>
+        {appointmentTypes.map((appointmentType) => (
+          <Card key={appointmentType.id}>
             <CardHeader>
-              <CardTitle>{meetingType.name}</CardTitle>
-              <CardDescription>{meetingType.description}</CardDescription>
+              <CardTitle>{appointmentType.name}</CardTitle>
+              <CardDescription>{appointmentType.description}</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                Длительность: {meetingType.durationMinutes} минут
+                Длительность: {appointmentType.durationMinutes} минут
               </p>
             </CardContent>
             <CardFooter>
               <Button asChild>
-                <Link to={`/dates?meetingTypeId=${meetingType.id}`}>Выбрать время</Link>
+                <Link to={`/dates?appointmentTypeId=${appointmentType.id}`}>Выбрать время</Link>
               </Button>
             </CardFooter>
           </Card>

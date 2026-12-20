@@ -7,8 +7,8 @@ using TypeSpec.OpenAPI;
 /**
  * Call Booking Calendar API.
  *
- * A minimal booking service: the calendar owner publishes meeting types,
- * guests reserve free time slots without registration.
+ * A minimal booking service: the calendar owner publishes appointment
+ * types, guests reserve free time slots without registration.
  */
 @service(#{
   title: "Call Booking Calendar API",
@@ -19,7 +19,7 @@ namespace CallBookingCalendar;
 /**
  * A kind of call that guests can book, defined by the calendar owner.
  */
-model MeetingType {
+model AppointmentType {
   /** Unique identifier assigned by the server. */
   id: string;
 
@@ -29,53 +29,53 @@ model MeetingType {
   /** Free-form description shown to guests. */
   description: string;
 
-  /** Duration of meetings of this type, in minutes. */
+  /** Duration of appointments of this type, in minutes. */
   durationMinutes: int32;
 }
 
 /**
- * Payload for creating a new meeting type (owner only).
+ * Payload for creating a new appointment type (owner only).
  */
-model MeetingTypeInput {
+model AppointmentTypeInput {
   name: string;
   description: string;
   durationMinutes: int32;
 }
 
 /**
- * A bookable time interval generated from a meeting type.
+ * A bookable time interval generated from an appointment type.
  */
 model Slot {
   /** Unique identifier of the slot. */
   id: string;
 
-  /** Identifier of the meeting type the slot is derived from. */
-  meetingTypeId: string;
+  /** Identifier of the appointment type the slot is derived from. */
+  appointmentTypeId: string;
 
   /** Slot start time. */
   startsAt: utcDateTime;
 
-  /** Slot duration in minutes, equal to the meeting type duration. */
+  /** Slot duration in minutes, equal to the appointment type duration. */
   durationMinutes: int32;
 }
 
 /**
- * A booked call created when a guest reserves a slot.
+ * An appointment created automatically when a guest reserves a slot.
  */
-model Event {
+model Appointment {
   /** Unique identifier assigned by the server. */
   id: string;
 
-  /** Identifier of the booked meeting type. */
-  meetingTypeId: string;
+  /** Identifier of the booked appointment type. */
+  appointmentTypeId: string;
 
   /** When the booking was created. */
   createdAt: utcDateTime;
 
-  /** When the call starts. */
+  /** When the appointment starts. */
   startsAt: utcDateTime;
 
-  /** Duration in minutes, inherited from the meeting type. */
+  /** Duration in minutes, inherited from the appointment type. */
   durationMinutes: int32;
 
   /** Guest name provided at booking time. */
@@ -111,31 +111,31 @@ model HealthStatus {
 @get
 op healthz(): HealthStatus;
 
-/** List all meeting types available for booking. */
-@route("/meeting-types")
+/** List all appointment types available for booking. */
+@route("/appointment-types")
 @get
-op listMeetingTypes(): MeetingType[];
+op listAppointmentTypes(): AppointmentType[];
 
-/** Create a new meeting type. Owner-only operation. */
-@route("/meeting-types")
+/** Create a new appointment type. Owner-only operation. */
+@route("/appointment-types")
 @post
-op createMeetingType(@body input: MeetingTypeInput): MeetingType;
+op createAppointmentType(@body input: AppointmentTypeInput): AppointmentType;
 
 /**
  * List free slots for a given date.
- * Slots are derived from the meeting type duration and the owner's
+ * Slots are derived from the appointment type duration and the owner's
  * working hours. Only dates inside the booking window have slots.
  */
 @route("/dates/{date}/slots")
 @get
-op listSlots(@path date: plainDate, @query meetingTypeId: string): Slot[];
+op listSlots(@path date: plainDate, @query appointmentTypeId: string): Slot[];
 
 /** Reserve a free slot on behalf of a guest. */
 @route("/bookings")
 @post
-op createBooking(@body input: BookingInput): Event;
+op createBooking(@body input: BookingInput): Appointment;
 
-/** List upcoming booked events. Owner-only operation. */
-@route("/events")
+/** List upcoming booked appointments. Owner-only operation. */
+@route("/appointments")
 @get
-op listEvents(): Event[];
+op listAppointments(): Appointment[];
