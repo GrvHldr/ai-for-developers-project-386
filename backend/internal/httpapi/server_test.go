@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/config"
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/httpapi"
@@ -525,6 +526,293 @@ func TestListSlotsUnknownAppointmentTypeReturnsEmptyList(t *testing.T) {
 	}
 	if slots := decodeJSON[[]gen.Slot](t, rec); len(slots) != 0 {
 		t.Fatalf("expected no slots for an unknown appointment type, got %d", len(slots))
+	}
+}
+
+func listAvailableDates(
+	t *testing.T,
+	router http.Handler,
+	from, to time.Time,
+	appointmentTypeId string,
+) *httptest.ResponseRecorder {
+	t.Helper()
+	path := "/api/available-dates?from=" + from.Format("2006-01-02") +
+		"&to=" + to.Format("2006-01-02") +
+		"&appointmentTypeId=" + appointmentTypeId
+	return doRequest(t, router, http.MethodGet, path, nil)
+}
+
+func formatLocalDates(dates ...time.Time) []string {
+	formatted := make([]string, len(dates))
+	for i, date := range dates {
+		formatted[i] = date.Format("2006-01-02")
+	}
+	return formatted
+}
+
+func windowDates(start time.Time, count int) []string {
+	dates := make([]string, count)
+	for i := 0; i < count; i++ {
+		dates[i] = start.AddDate(0, 0, i).Format("2006-01-02")
+	}
+	return dates
+}
+
+func assertDatesEqual(t *testing.T, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("expected %d dates %v, got %d dates %v", len(want), want, len(got), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("expected dates %v, got %v", want, got)
+		}
+	}
+}
+
+func TestListAvailableDatesWithoutAppointmentsReturnsFullWindow(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Call",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	from := time.Date(2026, time.December, 21, 0, 0, 0, 0, time.Local)
+	to := time.Date(2027, time.January, 3, 0, 0, 0, 0, time.Local)
+
+	rec := listAvailableDates(t, router, from, to, appointmentType.Id)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+	got := decodeJSON[[]string](t, rec)
+	assertDatesEqual(t, got, windowDates(from, 14))
+}
+
+func TestListAvailableDatesExcludesFullyBookedDays(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Call",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	from := time.Date(2026, time.December, 21, 0, 0, 0, 0, time.Local)
+	to := time.Date(2027, time.January, 3, 0, 0, 0, 0, time.Local)
+
+	// One booking on the 22nd leaves the day available.
+	day22 := time.Date(2026, time.December, 22, 0, 0, 0, 0, time.Local)
+	slots22 := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, day22, appointmentType.Id))
+	firstBooking := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(slots22[0].Id))
+	if firstBooking.Code != http.StatusOK {
+		t.Fatalf("book on 22nd: expected status %d, got %d: %s", http.StatusOK, firstBooking.Code, firstBooking.Body.String())
+	}
+
+	// Book every slot on the 23rd so the day has no free slots left.
+	day23 := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+	slots23 := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, day23, appointmentType.Id))
+	if len(slots23) == 0 {
+		t.Fatal("expected slots on the 23rd")
+	}
+	for _, slot := range slots23 {
+		rec := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(slot.Id))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("book %s: expected status %d, got %d: %s", slot.Id, http.StatusOK, rec.Code, rec.Body.String())
+		}
+	}
+
+	rec := listAvailableDates(t, router, from, to, appointmentType.Id)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+	got := decodeJSON[[]string](t, rec)
+	expected := windowDates(from, 14)
+	expected = append(expected[:2], expected[3:]...) // drop the fully booked 23rd, keep partially booked 22nd
+	assertDatesEqual(t, got, expected)
+}
+
+func TestListAvailableDatesClampsRangeToWindowAndShifts(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Call",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	windowStart := time.Date(2026, time.December, 21, 0, 0, 0, 0, time.Local)
+	windowEnd := time.Date(2027, time.January, 3, 0, 0, 0, 0, time.Local)
+
+	cases := []struct {
+		name string
+		from time.Time
+		to   time.Time
+		want []string
+	}{
+		{
+			name: "wider range clips to the whole window",
+			from: time.Date(2026, time.December, 19, 0, 0, 0, 0, time.Local),
+			to:   time.Date(2027, time.January, 10, 0, 0, 0, 0, time.Local),
+			want: windowDates(windowStart, 14),
+		},
+		{
+			name: "range inside window is returned as is",
+			from: time.Date(2026, time.December, 25, 0, 0, 0, 0, time.Local),
+			to:   time.Date(2026, time.December, 27, 0, 0, 0, 0, time.Local),
+			want: formatLocalDates(
+				time.Date(2026, time.December, 25, 0, 0, 0, 0, time.Local),
+				time.Date(2026, time.December, 26, 0, 0, 0, 0, time.Local),
+				time.Date(2026, time.December, 27, 0, 0, 0, 0, time.Local),
+			),
+		},
+		{
+			name: "range ending at window end",
+			from: time.Date(2027, time.January, 1, 0, 0, 0, 0, time.Local),
+			to:   time.Date(2027, time.January, 10, 0, 0, 0, 0, time.Local),
+			want: formatLocalDates(
+				time.Date(2027, time.January, 1, 0, 0, 0, 0, time.Local),
+				time.Date(2027, time.January, 2, 0, 0, 0, 0, time.Local),
+				windowEnd,
+			),
+		},
+		{
+			name: "range entirely before window is empty",
+			from: time.Date(2026, time.December, 19, 0, 0, 0, 0, time.Local),
+			to:   time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local),
+			want: []string{},
+		},
+		{
+			name: "range entirely after window is empty",
+			from: time.Date(2027, time.January, 4, 0, 0, 0, 0, time.Local),
+			to:   time.Date(2027, time.January, 10, 0, 0, 0, 0, time.Local),
+			want: []string{},
+		},
+		{
+			name: "reversed range is empty",
+			from: time.Date(2026, time.December, 25, 0, 0, 0, 0, time.Local),
+			to:   time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local),
+			want: []string{},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := listAvailableDates(t, router, tc.from, tc.to, appointmentType.Id)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+			}
+			assertDatesEqual(t, decodeJSON[[]string](t, rec), tc.want)
+		})
+	}
+
+	t.Run("window shifts with time", func(t *testing.T) {
+		now = time.Date(2026, time.December, 22, 10, 0, 0, 0, time.Local)
+		newStart := time.Date(2026, time.December, 22, 0, 0, 0, 0, time.Local)
+
+		rec := listAvailableDates(
+			t,
+			router,
+			time.Date(2026, time.December, 21, 0, 0, 0, 0, time.Local),
+			time.Date(2027, time.January, 4, 0, 0, 0, 0, time.Local),
+			appointmentType.Id,
+		)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+		}
+		assertDatesEqual(t, decodeJSON[[]string](t, rec), windowDates(newStart, 14))
+	})
+}
+
+func TestListAvailableDatesExcludesPastDaysAndElapsedToday(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Call",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	from := time.Date(2026, time.December, 19, 0, 0, 0, 0, time.Local)
+	to := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+
+	rec := listAvailableDates(t, router, from, to, appointmentType.Id)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+	assertDatesEqual(t, decodeJSON[[]string](t, rec), formatLocalDates(
+		time.Date(2026, time.December, 21, 0, 0, 0, 0, time.Local),
+		time.Date(2026, time.December, 22, 0, 0, 0, 0, time.Local),
+		time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local),
+	))
+
+	// Once every slot of today has started, today is no longer available.
+	now = time.Date(2026, time.December, 21, 18, 30, 0, 0, time.Local)
+	rec = listAvailableDates(t, router, from, to, appointmentType.Id)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+	assertDatesEqual(t, decodeJSON[[]string](t, rec), formatLocalDates(
+		time.Date(2026, time.December, 22, 0, 0, 0, 0, time.Local),
+		time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local),
+	))
+}
+
+func TestListAvailableDatesUnknownAppointmentTypeReturnsEmptyList(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	from := time.Date(2026, time.December, 21, 0, 0, 0, 0, time.Local)
+	to := time.Date(2027, time.January, 3, 0, 0, 0, 0, time.Local)
+
+	rec := listAvailableDates(t, router, from, to, "missing-type")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+	if strings.TrimSpace(rec.Body.String()) != "[]" {
+		t.Fatalf("expected empty JSON array, got %q", rec.Body.String())
+	}
+}
+
+type failingListAvailableDatesStore struct {
+	store.Store
+	err error
+}
+
+func (s failingListAvailableDatesStore) ListAvailableDates(
+	context.Context,
+	openapi_types.Date,
+	openapi_types.Date,
+	string,
+) ([]openapi_types.Date, error) {
+	return nil, s.err
+}
+
+func TestListAvailableDatesHidesUnexpectedStoreErrors(t *testing.T) {
+	const internalDetail = "database connection failed: secret detail"
+	router := newRouter(failingListAvailableDatesStore{err: errors.New(internalDetail)})
+
+	rec := doRequest(
+		t,
+		router,
+		http.MethodGet,
+		"/api/available-dates?from=2026-12-21&to=2027-01-03&appointmentTypeId=type-1",
+		nil,
+	)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf(
+			"expected status %d, got %d: %s",
+			http.StatusInternalServerError,
+			rec.Code,
+			rec.Body.String(),
+		)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("expected JSON content type, got %q", ct)
+	}
+	body := decodeJSON[gen.ErrorResponse](t, rec)
+	if body.Message != "internal server error" {
+		t.Errorf("expected generic error message, got %q", body.Message)
+	}
+	if strings.Contains(rec.Body.String(), internalDetail) {
+		t.Fatalf("response leaked internal error: %s", rec.Body.String())
 	}
 }
 

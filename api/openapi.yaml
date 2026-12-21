@@ -60,6 +60,44 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Appointment'
+  /available-dates:
+    get:
+      operationId: listAvailableDates
+      description: |-
+        List dates in a range that have at least one free slot for an appointment
+        type. The range is intersected with the 14-day booking window; past dates,
+        elapsed slots, and days without any free slot are omitted.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: appointmentTypeId
+          in: query
+          required: true
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  format: date
   /bookings:
     post:
       operationId: createBooking

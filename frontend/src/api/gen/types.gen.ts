@@ -212,6 +212,26 @@ export type ListAppointmentsResponses = {
 
 export type ListAppointmentsResponse = ListAppointmentsResponses[keyof ListAppointmentsResponses];
 
+export type ListAvailableDatesData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        appointmentTypeId: string;
+    };
+    url: '/available-dates';
+};
+
+export type ListAvailableDatesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<string>;
+};
+
+export type ListAvailableDatesResponse = ListAvailableDatesResponses[keyof ListAvailableDatesResponses];
+
 export type CreateBookingData = {
     body: BookingInput;
     path?: never;

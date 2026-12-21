@@ -2,22 +2,31 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
-import { listAppointmentTypes, listSlots } from "@/api/gen";
+import { listAppointmentTypes, listAvailableDates, listSlots } from "@/api/gen";
 import type { AppointmentType, Slot } from "@/api/gen";
+import { addDays, toUrlDate } from "@/lib/booking-dates";
 
 import App from "@/App";
 
 vi.mock("@/api/gen", () => ({
   listAppointmentTypes: vi.fn(),
+  listAvailableDates: vi.fn(),
   listSlots: vi.fn(),
   createAppointmentType: vi.fn(),
   listAppointments: vi.fn(),
 }));
 
 const listAppointmentTypesMock = vi.mocked(listAppointmentTypes);
+const listAvailableDatesMock = vi.mocked(listAvailableDates);
 const listSlotsMock = vi.mocked(listSlots);
 
 const NOW = new Date(2026, 11, 21, 10, 0, 0);
+
+function windowDateKeys(): string[] {
+  return Array.from({ length: 14 }, (_, index) =>
+    toUrlDate(addDays(new Date(2026, 11, 21), index)),
+  );
+}
 
 const consultation: AppointmentType = {
   id: "type-1",
@@ -70,6 +79,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   vi.clearAllMocks();
   listAppointmentTypesMock.mockResolvedValue({ data: [consultation], error: undefined });
+  listAvailableDatesMock.mockResolvedValue({ data: windowDateKeys(), error: undefined });
   listSlotsMock.mockResolvedValue({ data: [], error: undefined });
 });
 
@@ -83,6 +93,7 @@ describe("Day screen (/dates)", () => {
 
     expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
     expect(currentLocation().pathname).toBe("/types");
+    expect(listAvailableDatesMock).not.toHaveBeenCalled();
     expect(listSlotsMock).not.toHaveBeenCalled();
   });
 
@@ -106,6 +117,15 @@ describe("Day screen (/dates)", () => {
     });
     expect(freeTile).toBeEnabled();
     expect(screen.getByRole("button", { name: /10:30 – 11:00.*Занят/ })).toBeDisabled();
+    expect(listAvailableDatesMock).toHaveBeenCalledTimes(1);
+    expect(listAvailableDatesMock).toHaveBeenCalledWith({
+      query: {
+        from: "2026-12-21",
+        to: "2027-01-03",
+        appointmentTypeId: "type-1",
+      },
+    });
+    expect(listSlotsMock).toHaveBeenCalledTimes(1);
     expect(listSlotsMock).toHaveBeenCalledWith({
       path: { date: "2026-12-21" },
       query: { appointmentTypeId: "type-1" },
@@ -243,37 +263,113 @@ describe("Day screen (/dates)", () => {
     expect(screen.queryByRole("link", { name: "Продолжить" })).not.toBeInTheDocument();
   });
 
-  it("does not select a day when today has no tiles and lets the guest pick a day manually", async () => {
+  it("falls back to the first available day when today has no free slots", async () => {
     const user = userEvent.setup();
+    listAvailableDatesMock.mockResolvedValue({
+      data: ["2026-12-24", "2026-12-23"],
+      error: undefined,
+    });
+    const slot23 = slot(new Date(2026, 11, 23, 10, 0));
     listSlotsMock.mockImplementation(({ path }) => {
-      if (path.date === "2026-12-21") {
-        return Promise.resolve({ data: [], error: undefined });
+      if (path.date === "2026-12-23") {
+        return Promise.resolve({ data: [slot23], error: undefined });
       }
-      return Promise.resolve({
-        data: [slot(new Date(2026, 11, 23, 10, 0))],
-        error: undefined,
-      });
+      return Promise.resolve({ data: [], error: undefined });
     });
 
     renderAppAt("/dates?appointmentTypeId=type-1");
 
-    expect(await screen.findByText("Выберите день")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Свободен|Занят/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Продолжить" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /23 декабря/ }));
-
     expect(
       await screen.findByRole("button", { name: /10:00 – 10:30.*Свободен/ }),
     ).toBeInTheDocument();
+    expect(listSlotsMock).toHaveBeenCalledTimes(1);
+    expect(listSlotsMock).toHaveBeenCalledWith({
+      path: { date: "2026-12-23" },
+      query: { appointmentTypeId: "type-1" },
+    });
+    expect(currentLocation().params.get("date")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /10:00 – 10:30.*Свободен/ }));
     expect(currentLocation().params.get("date")).toBe("2026-12-23");
+    expect(currentLocation().params.get("slotId")).toBe(slot23.id);
+  });
+
+  it("blocks days without free slots while keeping them visible in the calendar", async () => {
+    listAvailableDatesMock.mockResolvedValue({
+      data: ["2026-12-21", "2026-12-23"],
+      error: undefined,
+    });
+
+    renderAppAt("/dates?appointmentTypeId=type-1");
+
+    await screen.findByText("Статус слотов");
+    expect(screen.getByText(/декабрь 2026/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /22 декабря/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /21 декабря/ })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /23 декабря/ })).not.toBeDisabled();
+  });
+
+  it("shows an empty state when no day in the window has free slots", async () => {
+    listAvailableDatesMock.mockResolvedValue({ data: [], error: undefined });
+
+    renderAppAt("/dates?appointmentTypeId=type-1");
+
+    await screen.findByText(/В ближайшие две недели свободных дней нет/i);
+    expect(screen.getByText(/В ближайшие две недели свободных дней нет/i)).toBeInTheDocument();
+    expect(listSlotsMock).not.toHaveBeenCalled();
+  });
+
+  it("loads availability with one request on mount and when the appointment type changes", async () => {
+    const user = userEvent.setup();
+    const intro: AppointmentType = {
+      id: "type-2",
+      name: "Знакомство",
+      description: "Короткий звонок.",
+      durationMinutes: 15,
+    };
+    listAppointmentTypesMock.mockResolvedValue({
+      data: [consultation, intro],
+      error: undefined,
+    });
+
+    renderAppAt("/types");
+
+    const typeLinks = await screen.findAllByRole("link", { name: "Выбрать время" });
+    await user.click(typeLinks[0]);
+
+    await screen.findByText("Статус слотов");
+    expect(screen.getByText(/декабрь 2026/i)).toBeInTheDocument();
+    expect(listAvailableDatesMock).toHaveBeenCalledTimes(1);
+    expect(listAvailableDatesMock).toHaveBeenCalledWith({
+      query: {
+        from: "2026-12-21",
+        to: "2027-01-03",
+        appointmentTypeId: "type-1",
+      },
+    });
+
+    await user.click(screen.getByRole("link", { name: "Запись" }));
+    const nextTypeLinks = await screen.findAllByRole("link", { name: "Выбрать время" });
+    await user.click(nextTypeLinks[1]);
+
+    await screen.findByText("Статус слотов");
+    expect(screen.getByText(/декабрь 2026/i)).toBeInTheDocument();
+    expect(listAvailableDatesMock).toHaveBeenCalledTimes(2);
+    expect(listAvailableDatesMock).toHaveBeenLastCalledWith({
+      query: {
+        from: "2026-12-21",
+        to: "2027-01-03",
+        appointmentTypeId: "type-2",
+      },
+    });
   });
 
   it("disables past and out-of-window days and restricts month navigation to the window", async () => {
     const user = userEvent.setup();
     renderAppAt("/dates?appointmentTypeId=type-1");
 
-    expect(await screen.findByText(/декабрь 2026/i)).toBeInTheDocument();
+    await screen.findByText("Статус слотов");
+    expect(screen.getByText(/декабрь 2026/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /20 декабря/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /21 декабря/ })).not.toBeDisabled();
 

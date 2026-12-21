@@ -49,6 +49,25 @@ func (s *Server) ListSlots(w http.ResponseWriter, r *http.Request, date openapi_
 	writeJSON(w, http.StatusOK, slots)
 }
 
+// ListAvailableDates returns dates in the range with at least one free slot.
+func (s *Server) ListAvailableDates(
+	w http.ResponseWriter,
+	r *http.Request,
+	params gen.ListAvailableDatesParams,
+) {
+	dates, err := s.store.ListAvailableDates(
+		r.Context(),
+		params.From,
+		params.To,
+		params.AppointmentTypeId,
+	)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, gen.ErrorResponse{Message: "internal server error"})
+		return
+	}
+	writeJSON(w, http.StatusOK, dates)
+}
+
 // ListAppointments returns booked appointments.
 func (s *Server) ListAppointments(w http.ResponseWriter, r *http.Request) {
 	appointments, err := s.store.ListAppointments(r.Context())

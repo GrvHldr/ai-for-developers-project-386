@@ -157,6 +157,13 @@ type SlotUnavailableError struct {
 	Message string `json:"message"`
 }
 
+// ListAvailableDatesParams defines parameters for ListAvailableDates.
+type ListAvailableDatesParams struct {
+	From              openapi_types.Date `form:"from" json:"from"`
+	To                openapi_types.Date `form:"to" json:"to"`
+	AppointmentTypeId string             `form:"appointmentTypeId" json:"appointmentTypeId"`
+}
+
 // ListSlotsParams defines parameters for ListSlots.
 type ListSlotsParams struct {
 	AppointmentTypeId string `form:"appointmentTypeId" json:"appointmentTypeId"`
@@ -179,6 +186,9 @@ type ServerInterface interface {
 
 	// (GET /appointments)
 	ListAppointments(w http.ResponseWriter, r *http.Request)
+
+	// (GET /available-dates)
+	ListAvailableDates(w http.ResponseWriter, r *http.Request, params ListAvailableDatesParams)
 
 	// (POST /bookings)
 	CreateBooking(w http.ResponseWriter, r *http.Request)
@@ -205,6 +215,11 @@ func (_ Unimplemented) CreateAppointmentType(w http.ResponseWriter, r *http.Requ
 
 // (GET /appointments)
 func (_ Unimplemented) ListAppointments(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /available-dates)
+func (_ Unimplemented) ListAvailableDates(w http.ResponseWriter, r *http.Request, params ListAvailableDatesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -265,6 +280,65 @@ func (siw *ServerInterfaceWrapper) ListAppointments(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAppointments(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAvailableDates operation middleware
+func (siw *ServerInterfaceWrapper) ListAvailableDates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAvailableDatesParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "appointmentTypeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, true, "appointmentTypeId", r.URL.Query(), &params.AppointmentTypeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "appointmentTypeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "appointmentTypeId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvailableDates(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -468,6 +542,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/appointments", wrapper.ListAppointments)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/available-dates", wrapper.ListAvailableDates)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/bookings", wrapper.CreateBooking)
 	})
 	r.Group(func(r chi.Router) {
@@ -485,36 +562,38 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"JpknRQjVfDo1fLCwPsy/nX07S/Yf9v8PAAD//w==",
+	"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",
+	"ihCq+fW15oWF9WH+7c23N8nu3e5/AQAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

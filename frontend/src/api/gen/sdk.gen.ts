@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAppointmentTypeData, CreateAppointmentTypeErrors, CreateAppointmentTypeResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, HealthzData, HealthzResponses, ListAppointmentsData, ListAppointmentsResponses, ListAppointmentTypesData, ListAppointmentTypesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
+import type { CreateAppointmentTypeData, CreateAppointmentTypeErrors, CreateAppointmentTypeResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, HealthzData, HealthzResponses, ListAppointmentsData, ListAppointmentsResponses, ListAppointmentTypesData, ListAppointmentTypesResponses, ListAvailableDatesData, ListAvailableDatesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -39,6 +39,13 @@ export const createAppointmentType = <ThrowOnError extends boolean = false>(opti
  * List upcoming booked appointments. Owner-only operation.
  */
 export const listAppointments = <ThrowOnError extends boolean = false>(options?: Options<ListAppointmentsData, ThrowOnError>): RequestResult<ListAppointmentsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAppointmentsResponses, unknown, ThrowOnError>({ url: '/appointments', ...options });
+
+/**
+ * List dates in a range that have at least one free slot for an appointment
+ * type. The range is intersected with the 14-day booking window; past dates,
+ * elapsed slots, and days without any free slot are omitted.
+ */
+export const listAvailableDates = <ThrowOnError extends boolean = false>(options: Options<ListAvailableDatesData, ThrowOnError>): RequestResult<ListAvailableDatesResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListAvailableDatesResponses, unknown, ThrowOnError>({ url: '/available-dates', ...options });
 
 /**
  * Reserve a free slot on behalf of a guest.
