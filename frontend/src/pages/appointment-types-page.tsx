@@ -15,8 +15,6 @@ import {
 
 // Appointment types page: the first step of the booking flow — a guest
 // picks a type, then proceeds to day and slot selection.
-// TODO: the backend returns an empty list until appointment type creation
-// is implemented by the owner.
 export function AppointmentTypesPage() {
   const [appointmentTypes, setAppointmentTypes] = useState<AppointmentType[]>([]);
   const [error, setError] = useState<string | null>(null);

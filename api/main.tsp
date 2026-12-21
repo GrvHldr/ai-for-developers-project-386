@@ -106,6 +106,14 @@ model HealthStatus {
   status: string;
 }
 
+/**
+ * Error payload returned when a request cannot be processed.
+ */
+model ErrorResponse {
+  /** Human-readable error message. */
+  message: string;
+}
+
 /** Liveness probe used by smoke tests. */
 @route("/healthz")
 @get
@@ -119,7 +127,15 @@ op listAppointmentTypes(): AppointmentType[];
 /** Create a new appointment type. Owner-only operation. */
 @route("/appointment-types")
 @post
-op createAppointmentType(@body input: AppointmentTypeInput): AppointmentType;
+op createAppointmentType(@body input: AppointmentTypeInput):
+  | {
+      @statusCode statusCode: 201;
+      @body body: AppointmentType;
+    }
+  | {
+      @statusCode statusCode: 400;
+      @body body: ErrorResponse;
+    };
 
 /**
  * List free slots for a given date.

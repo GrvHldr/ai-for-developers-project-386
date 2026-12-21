@@ -30,7 +30,11 @@ func main() {
 
 func run() error {
 	cfg := config.Load()
-	api := httpapi.NewServer(store.NewMemoryStore())
+	workingHours, err := cfg.WorkingHours()
+	if err != nil {
+		return fmt.Errorf("invalid configuration: %w", err)
+	}
+	api := httpapi.NewServer(store.NewMemoryStore(workingHours))
 
 	router := chi.NewRouter()
 	router.Route("/api", func(sub chi.Router) {

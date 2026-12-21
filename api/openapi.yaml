@@ -28,12 +28,18 @@ paths:
       description: Create a new appointment type. Owner-only operation.
       parameters: []
       responses:
-        '200':
-          description: The request has succeeded.
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AppointmentType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       requestBody:
         required: true
         content:
@@ -205,6 +211,15 @@ components:
           type: string
           description: Guest email.
       description: Payload used by a guest to reserve a free slot.
+    ErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: Human-readable error message.
+      description: Error payload returned when a request cannot be processed.
     HealthStatus:
       type: object
       required:

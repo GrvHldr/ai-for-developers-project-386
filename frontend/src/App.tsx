@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "@/components/app-layout";
 import { AdminPage } from "@/pages/admin-page";
+import { AppointmentTypesAdminPage } from "@/pages/appointment-types-admin-page";
 import { AppointmentTypesPage } from "@/pages/appointment-types-page";
 import { BookingPage } from "@/pages/booking-page";
 import { DayPickerPage } from "@/pages/day-picker-page";
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="dates" element={<DayPickerPage />} />
         <Route path="book" element={<BookingPage />} />
         <Route path="admin" element={<AdminPage />} />
+        <Route path="admin/types" element={<AppointmentTypesAdminPage />} />
       </Route>
     </Routes>
   );
