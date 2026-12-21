@@ -4,8 +4,8 @@ import { listAppointments } from "@/api/gen";
 import type { Appointment as BookedAppointment } from "@/api/gen";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-// Admin page: the calendar owner's workspace.
-// TODO: add an appointment type creation form wired to the API.
+// Admin page: the calendar owner's upcoming appointments.
+// Appointment types are managed at "/admin/types".
 export function AdminPage() {
   const [appointments, setAppointments] = useState<BookedAppointment[]>([]);
   const [error, setError] = useState<string | null>(null);

@@ -9,6 +9,17 @@ import App from "./App";
 // MSW once the booking flow is wired to the API.
 vi.mock("@/api/gen", () => ({
   listAppointmentTypes: vi.fn(() => Promise.resolve({ data: [], error: null })),
+  createAppointmentType: vi.fn(() =>
+    Promise.resolve({
+      data: {
+        id: "type-1",
+        name: "Intro call",
+        description: "Short call",
+        durationMinutes: 30,
+      },
+      error: null,
+    }),
+  ),
   listAppointments: vi.fn(() => Promise.resolve({ data: [], error: null })),
 }));
 
@@ -53,21 +64,29 @@ describe("App routing", () => {
     expect(screen.getByRole("heading", { name: "Администрирование" })).toBeInTheDocument();
   });
 
+  it('renders the appointment types admin page at "/admin/types"', async () => {
+    renderAppAt("/admin/types");
+
+    expect(screen.getByRole("heading", { name: "Типы встреч" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Создать тип встречи" })).toBeInTheDocument();
+    expect(await screen.findByText("Типов встреч пока нет")).toBeInTheDocument();
+  });
+
   it("shows the shared navigation on every route", () => {
     renderAppAt("/dates");
 
     expect(screen.getByRole("link", { name: "Календарь звонков" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Запись" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Администрирование" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Админка" })).toBeInTheDocument();
   });
 
-  it("navigates between pages via the nav links", async () => {
+  it("navigates to the appointment types admin page via the nav link", async () => {
     const user = userEvent.setup();
     renderAppAt("/");
 
-    await user.click(screen.getByRole("link", { name: "Администрирование" }));
+    await user.click(screen.getByRole("link", { name: "Админка" }));
 
-    expect(await screen.findByRole("heading", { name: "Администрирование" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Типы встреч" })).toBeInTheDocument();
   });
 
   it("navigates to the booking flow via the landing page CTA", async () => {

@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/httpapi/gen"
@@ -13,8 +14,9 @@ import (
 
 // Server implements the generated API contract.
 //
-// Read endpoints are wired to the in-memory store; write endpoints stay
-// unimplemented until the booking domain logic is added.
+// Read endpoints and appointment type creation are wired to the in-memory
+// store; booking endpoints stay unimplemented until the booking domain
+// logic is added.
 type Server struct {
 	store store.Store
 }
@@ -59,12 +61,26 @@ func (s *Server) ListAppointments(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, appointments)
 }
 
-// CreateAppointmentType is not implemented yet.
-//
-// TODO: decode the request body, validate the payload and persist
-// the appointment type through the store.
-func (s *Server) CreateAppointmentType(w http.ResponseWriter, _ *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
+// CreateAppointmentType validates and stores a new appointment type.
+func (s *Server) CreateAppointmentType(w http.ResponseWriter, r *http.Request) {
+	var input gen.AppointmentTypeInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		writeJSON(w, http.StatusBadRequest, gen.ErrorResponse{Message: "invalid request body"})
+		return
+	}
+
+	appointmentType, err := s.store.CreateAppointmentType(r.Context(), input)
+	if err != nil {
+		var validationErr *store.ValidationError
+		if errors.As(err, &validationErr) {
+			writeJSON(w, http.StatusBadRequest, gen.ErrorResponse{Message: validationErr.Message})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, gen.ErrorResponse{Message: "internal server error"})
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, appointmentType)
 }
 
 // CreateBooking is not implemented yet.

@@ -88,6 +88,16 @@ export type BookingInput = {
 };
 
 /**
+ * Error payload returned when a request cannot be processed.
+ */
+export type ErrorResponse = {
+    /**
+     * Human-readable error message.
+     */
+    message: string;
+};
+
+/**
  * Liveness status reported by the health check endpoint.
  */
 export type HealthStatus = {
@@ -139,11 +149,20 @@ export type CreateAppointmentTypeData = {
     url: '/appointment-types';
 };
 
+export type CreateAppointmentTypeErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ErrorResponse;
+};
+
+export type CreateAppointmentTypeError = CreateAppointmentTypeErrors[keyof CreateAppointmentTypeErrors];
+
 export type CreateAppointmentTypeResponses = {
     /**
-     * The request has succeeded.
+     * The request has succeeded and a new resource has been created as a result.
      */
-    200: AppointmentType;
+    201: AppointmentType;
 };
 
 export type CreateAppointmentTypeResponse = CreateAppointmentTypeResponses[keyof CreateAppointmentTypeResponses];

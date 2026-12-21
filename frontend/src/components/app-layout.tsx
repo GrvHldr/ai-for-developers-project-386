@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 // step of the booking flow; the landing page lives behind the logo link.
 const links = [
   { to: "/types", label: "Запись" },
-  { to: "/admin", label: "Администрирование" },
+  { to: "/admin/types", label: "Админка" },
 ];
 
 // Shared application layout: navigation header and page content.
