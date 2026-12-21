@@ -260,6 +260,10 @@ describe("Booking form (/book)", () => {
     expect(params.get("date")).toBe("2026-12-23");
     expect(params.get("slotId")).toBe(selectedSlotId);
     expect(await screen.findByRole("heading", { name: "Запись подтверждена" })).toBeInTheDocument();
+    expect(screen.getByText(/10:00\s*[–-]\s*10:30/)).toBeInTheDocument();
+    expect(screen.getByText("Консультация · 30 мин")).toBeInTheDocument();
+    expect(screen.getByText("Иван Петров")).toBeInTheDocument();
+    expect(screen.getByText("ivan@example.com")).toBeInTheDocument();
   });
 
   it.each([
