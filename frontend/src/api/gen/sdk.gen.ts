@@ -53,9 +53,10 @@ export const createBooking = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * List free slots for a given date.
+ * List all slots tiling the working day for a given date, each with its status.
  * Slots are derived from the appointment type duration and the owner's
- * working hours. Only dates inside the booking window have slots.
+ * working hours. Only dates inside the booking window have slots, and slots
+ * that already started are omitted.
  */
 export const listSlots = <ThrowOnError extends boolean = false>(options: Options<ListSlotsData, ThrowOnError>): RequestResult<ListSlotsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListSlotsResponses, unknown, ThrowOnError>({ url: '/dates/{date}/slots', ...options });
 

@@ -105,7 +105,7 @@ export type HealthStatus = {
 };
 
 /**
- * A bookable time interval generated from an appointment type.
+ * A time interval of the owner's working day generated from an appointment type.
  */
 export type Slot = {
     /**
@@ -124,7 +124,16 @@ export type Slot = {
      * Slot duration in minutes, equal to the appointment type duration.
      */
     durationMinutes: number;
+    /**
+     * Whether the slot is free or already taken.
+     */
+    status: SlotStatus;
 };
+
+/**
+ * Availability state of a slot.
+ */
+export type SlotStatus = 'free' | 'taken';
 
 export type ListAppointmentTypesData = {
     body?: never;

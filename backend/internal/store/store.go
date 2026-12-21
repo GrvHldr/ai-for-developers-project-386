@@ -24,7 +24,20 @@ import (
 const (
 	maxAppointmentTypeNameLength        = 100
 	maxAppointmentTypeDescriptionLength = 500
+	bookingWindowDays                   = 14
 )
+
+// Option customizes the in-memory store during construction.
+type Option func(*memoryStore)
+
+// WithClock overrides the store clock, which is useful in tests.
+func WithClock(now func() time.Time) Option {
+	return func(s *memoryStore) {
+		if now != nil {
+			s.now = now
+		}
+	}
+}
 
 // ErrNotImplemented is returned by store operations that depend on
 // domain logic which is not part of the skeleton.
@@ -45,7 +58,7 @@ func (e *ValidationError) Error() string {
 type Store interface {
 	// ListAppointmentTypes returns all appointment types.
 	ListAppointmentTypes(ctx context.Context) ([]gen.AppointmentType, error)
-	// ListSlots returns free slots for the given date and appointment type.
+	// ListSlots returns all slots of the day for the given date and appointment type.
 	ListSlots(ctx context.Context, date openapi_types.Date, appointmentTypeId string) ([]gen.Slot, error)
 	// ListAppointments returns booked appointments.
 	ListAppointments(ctx context.Context) ([]gen.Appointment, error)
@@ -60,14 +73,20 @@ type memoryStore struct {
 	mu               sync.RWMutex
 	workingHours     config.WorkingHours
 	appointmentTypes []gen.AppointmentType
+	now              func() time.Time
 }
 
 // NewMemoryStore creates an empty in-memory store with the given working hours.
-func NewMemoryStore(workingHours config.WorkingHours) Store {
-	return &memoryStore{
+func NewMemoryStore(workingHours config.WorkingHours, opts ...Option) Store {
+	s := &memoryStore{
 		workingHours:     workingHours,
 		appointmentTypes: []gen.AppointmentType{},
+		now:              time.Now,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // ListAppointmentTypes returns all appointment types.
@@ -80,13 +99,59 @@ func (s *memoryStore) ListAppointmentTypes(_ context.Context) ([]gen.Appointment
 	return types, nil
 }
 
-// ListSlots returns free slots for the given date and appointment type.
-func (s *memoryStore) ListSlots(_ context.Context, _ openapi_types.Date, _ string) ([]gen.Slot, error) {
-	// TODO: generate a contiguous grid of slots from the appointment type
-	// duration and the owner's working hours, from OWNER_WORK_START to
-	// OWNER_WORK_END, excluding intervals already taken by appointments
-	// and slots that have already passed.
-	return []gen.Slot{}, nil
+// ListSlots returns all slots tiling the working day for the given date and
+// appointment type, each marked as free or taken.
+func (s *memoryStore) ListSlots(
+	_ context.Context,
+	date openapi_types.Date,
+	appointmentTypeId string,
+) ([]gen.Slot, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	day := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.Local)
+	now := s.now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	if day.Before(today) || !day.Before(today.AddDate(0, 0, bookingWindowDays)) {
+		return []gen.Slot{}, nil
+	}
+
+	appointmentType, ok := s.findAppointmentTypeLocked(appointmentTypeId)
+	if !ok {
+		return []gen.Slot{}, nil
+	}
+
+	duration := time.Duration(appointmentType.DurationMinutes) * time.Minute
+	workStart := day.Add(s.workingHours.Start)
+	workEnd := day.Add(s.workingHours.End)
+
+	slots := []gen.Slot{}
+	for start := workStart; !start.Add(duration).After(workEnd); start = start.Add(duration) {
+		if !start.After(now) {
+			continue
+		}
+		slots = append(slots, gen.Slot{
+			Id:                slotID(appointmentType.Id, start),
+			AppointmentTypeId: appointmentType.Id,
+			StartsAt:          start.UTC(),
+			DurationMinutes:   appointmentType.DurationMinutes,
+			Status:            gen.Free,
+		})
+	}
+	return slots, nil
+}
+
+func (s *memoryStore) findAppointmentTypeLocked(id string) (gen.AppointmentType, bool) {
+	for _, appointmentType := range s.appointmentTypes {
+		if appointmentType.Id == id {
+			return appointmentType, true
+		}
+	}
+	return gen.AppointmentType{}, false
+}
+
+func slotID(appointmentTypeId string, start time.Time) string {
+	return appointmentTypeId + "/" + start.UTC().Format(time.RFC3339)
 }
 
 // ListAppointments returns booked appointments.
