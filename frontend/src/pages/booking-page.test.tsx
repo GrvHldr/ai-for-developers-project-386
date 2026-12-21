@@ -2,13 +2,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
-import { createBooking, listAppointmentTypes, listSlots } from "@/api/gen";
+import { createBooking, listAppointmentTypes, listAvailableDates, listSlots } from "@/api/gen";
 import type { Appointment, AppointmentType, Slot } from "@/api/gen";
 
 import App from "@/App";
 
 vi.mock("@/api/gen", () => ({
   listAppointmentTypes: vi.fn(),
+  listAvailableDates: vi.fn(),
   listSlots: vi.fn(),
   createBooking: vi.fn(),
   createAppointmentType: vi.fn(),
@@ -90,6 +91,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   vi.clearAllMocks();
+  vi.mocked(listAvailableDates).mockResolvedValue({ data: [], error: undefined });
   listAppointmentTypesMock.mockResolvedValue({ data: [consultation], error: undefined });
   listSlotsMock.mockResolvedValue({
     data: [slot(selectedStart)],

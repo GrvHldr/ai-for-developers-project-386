@@ -60,6 +60,8 @@ type Store interface {
 	ListAppointmentTypes(ctx context.Context) ([]gen.AppointmentType, error)
 	// ListSlots returns all slots of the day for the given date and appointment type.
 	ListSlots(ctx context.Context, date openapi_types.Date, appointmentTypeId string) ([]gen.Slot, error)
+	// ListAvailableDates returns dates in the range with at least one free slot.
+	ListAvailableDates(ctx context.Context, from, to openapi_types.Date, appointmentTypeId string) ([]openapi_types.Date, error)
 	// ListAppointments returns booked appointments.
 	ListAppointments(ctx context.Context) ([]gen.Appointment, error)
 	// CreateAppointmentType stores a new appointment type.
@@ -111,7 +113,7 @@ func (s *memoryStore) ListSlots(
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	day := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.Local)
+	day := localDay(date)
 	now := s.now()
 	if !isDateInWindow(day, now) {
 		return []gen.Slot{}, nil
@@ -141,6 +143,54 @@ func (s *memoryStore) ListSlots(
 		})
 	}
 	return slots, nil
+}
+
+// ListAvailableDates returns dates in the requested range, clipped to the
+// booking window, that have at least one future free slot.
+func (s *memoryStore) ListAvailableDates(
+	_ context.Context,
+	from, to openapi_types.Date,
+	appointmentTypeId string,
+) ([]openapi_types.Date, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	dates := []openapi_types.Date{}
+	appointmentType, ok := s.findAppointmentTypeLocked(appointmentTypeId)
+	if !ok {
+		return dates, nil
+	}
+
+	now := s.now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	windowEnd := today.AddDate(0, 0, bookingWindowDays-1)
+
+	rangeStart := localDay(from)
+	if rangeStart.Before(today) {
+		rangeStart = today
+	}
+	rangeEnd := localDay(to)
+	if rangeEnd.After(windowEnd) {
+		rangeEnd = windowEnd
+	}
+	if rangeEnd.Before(rangeStart) {
+		return dates, nil
+	}
+
+	duration := time.Duration(appointmentType.DurationMinutes) * time.Minute
+	for day := rangeStart; !day.After(rangeEnd); day = day.AddDate(0, 0, 1) {
+		for _, slotStart := range s.slotStartsLocked(appointmentType, day) {
+			if slotStart.After(now) && !s.isTakenLocked(slotStart, duration) {
+				dates = append(dates, openapi_types.Date{Time: day})
+				break
+			}
+		}
+	}
+	return dates, nil
+}
+
+func localDay(date openapi_types.Date) time.Time {
+	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.Local)
 }
 
 func (s *memoryStore) findAppointmentTypeLocked(id string) (gen.AppointmentType, bool) {

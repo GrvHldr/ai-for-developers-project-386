@@ -182,6 +182,19 @@ op createAppointmentType(@body input: AppointmentTypeInput):
 op listSlots(@path date: plainDate, @query appointmentTypeId: string): Slot[];
 
 /**
+ * List dates in a range that have at least one free slot for an appointment
+ * type. The range is intersected with the 14-day booking window; past dates,
+ * elapsed slots, and days without any free slot are omitted.
+ */
+@route("/available-dates")
+@get
+op listAvailableDates(
+  @query from: plainDate,
+  @query to: plainDate,
+  @query appointmentTypeId: string,
+): plainDate[];
+
+/**
  * Reserve a free slot on behalf of a guest.
  *
  * Returns 409 with code "slotUnavailable" when the slot is already taken or

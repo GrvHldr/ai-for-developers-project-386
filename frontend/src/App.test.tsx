@@ -21,6 +21,7 @@ vi.mock("@/api/gen", () => ({
     }),
   ),
   listAppointments: vi.fn(() => Promise.resolve({ data: [], error: null })),
+  listAvailableDates: vi.fn(() => Promise.resolve({ data: [], error: null })),
   listSlots: vi.fn(() => Promise.resolve({ data: [], error: null })),
 }));
 

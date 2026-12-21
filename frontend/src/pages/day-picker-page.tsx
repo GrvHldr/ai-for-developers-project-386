@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ru } from "react-day-picker/locale";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 
-import { listAppointmentTypes, listSlots } from "@/api/gen";
+import { listAppointmentTypes, listAvailableDates, listSlots } from "@/api/gen";
 import type { AppointmentType, Slot } from "@/api/gen";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  addDays,
   bookingWindow,
   formatDay,
   formatSlotEnd,
@@ -40,11 +41,19 @@ function DayScreen({ appointmentTypeId }: { appointmentTypeId: string }) {
   const [typeError, setTypeError] = useState<string | null>(null);
   const [typeMissing, setTypeMissing] = useState(false);
 
+  const [availability, setAvailability] = useState<{
+    dates: Set<string>;
+    error: string | null;
+  } | null>(null);
+
   const [slotsState, setSlotsState] = useState<{
     dateKey: string;
     slots: Slot[];
     error: string | null;
   } | null>(null);
+
+  const windowStartKey = toUrlDate(dateWindow.start);
+  const windowEndKey = toUrlDate(dateWindow.end);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,13 +78,72 @@ function DayScreen({ appointmentTypeId }: { appointmentTypeId: string }) {
     };
   }, [appointmentTypeId]);
 
+  useEffect(() => {
+    if (!appointmentType) {
+      return;
+    }
+    let cancelled = false;
+    listAvailableDates({
+      query: {
+        from: windowStartKey,
+        to: windowEndKey,
+        appointmentTypeId: appointmentType.id,
+      },
+    }).then(({ data, error }) => {
+      if (cancelled) {
+        return;
+      }
+      if (error) {
+        setAvailability({
+          dates: new Set(),
+          error: "Не удалось загрузить доступные дни",
+        });
+        return;
+      }
+      setAvailability({ dates: new Set(data ?? []), error: null });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [appointmentType, windowStartKey, windowEndKey]);
+
+  const availableDays = useMemo(() => {
+    if (!availability || availability.error) {
+      return [];
+    }
+    const days: Date[] = [];
+    for (
+      let day = dateWindow.start;
+      day.getTime() <= dateWindow.end.getTime();
+      day = addDays(day, 1)
+    ) {
+      if (availability.dates.has(toUrlDate(day))) {
+        days.push(day);
+      }
+    }
+    return days;
+  }, [availability, dateWindow]);
+
+  const availabilityReady = availability !== null && availability.error === null;
+  const availabilityError = availability?.error ?? null;
+  const emptyWindow = availabilityReady && availableDays.length === 0;
+
   const urlDate = fromUrlDate(searchParams.get("date"));
   const validUrlDate = urlDate && isWithinWindow(urlDate, dateWindow) ? urlDate : undefined;
-  const fetchDate = validUrlDate ?? dateWindow.start;
-  const fetchDateKey = toUrlDate(fetchDate);
-  const todayKey = toUrlDate(dateWindow.start);
+
+  const defaultDate =
+    availableDays.length > 0
+      ? availableDays.some((day) => day.getTime() === dateWindow.start.getTime())
+        ? dateWindow.start
+        : availableDays[0]
+      : undefined;
+  const effectiveDate = availabilityReady ? (validUrlDate ?? defaultDate) : undefined;
+  const fetchDateKey = effectiveDate ? toUrlDate(effectiveDate) : null;
 
   useEffect(() => {
+    if (!fetchDateKey) {
+      return;
+    }
     let cancelled = false;
     listSlots({ path: { date: fetchDateKey }, query: { appointmentTypeId } }).then(
       ({ data, error }) => {
@@ -94,20 +162,10 @@ function DayScreen({ appointmentTypeId }: { appointmentTypeId: string }) {
     };
   }, [appointmentTypeId, fetchDateKey]);
 
-  const slotsReady = slotsState?.dateKey === fetchDateKey;
-  const slotsLoading = !slotsReady;
+  const slotsReady = fetchDateKey !== null && slotsState?.dateKey === fetchDateKey;
+  const slotsLoading = fetchDateKey !== null && !slotsReady;
   const slots = slotsReady ? slotsState.slots : [];
   const slotsError = slotsReady ? slotsState.error : null;
-
-  const effectiveDate = (() => {
-    if (validUrlDate) {
-      return validUrlDate;
-    }
-    if (!slotsLoading && fetchDateKey === todayKey && slots.length > 0) {
-      return dateWindow.start;
-    }
-    return undefined;
-  })();
 
   const selectedSlotId = searchParams.get("slotId");
   const selectedSlot =
@@ -116,12 +174,16 @@ function DayScreen({ appointmentTypeId }: { appointmentTypeId: string }) {
       : slots.find((slot) => slot.id === selectedSlotId && slot.status === "free");
 
   function pickDate(day: Date | undefined) {
-    if (!day) {
+    if (!day || !availability || availability.error) {
+      return;
+    }
+    const dayKey = toUrlDate(day);
+    if (!availability.dates.has(dayKey)) {
       return;
     }
     const next = new URLSearchParams(searchParams);
     next.set("appointmentTypeId", appointmentTypeId);
-    next.set("date", toUrlDate(day));
+    next.set("date", dayKey);
     next.delete("slotId");
     setSearchParams(next, { replace: true });
   }
@@ -170,7 +232,28 @@ function DayScreen({ appointmentTypeId }: { appointmentTypeId: string }) {
 
       {typeMissing && <Navigate to="/types" replace />}
 
-      {appointmentType && (
+      {appointmentType && !availability && (
+        <p className="text-sm text-muted-foreground">Загрузка…</p>
+      )}
+
+      {appointmentType && availabilityError && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{availabilityError}</CardTitle>
+            <CardDescription>Проверьте, что backend-сервер запущен</CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+
+      {appointmentType && emptyWindow && (
+        <Card>
+          <CardHeader>
+            <CardTitle>В ближайшие две недели свободных дней нет</CardTitle>
+          </CardHeader>
+        </Card>
+      )}
+
+      {appointmentType && availabilityReady && !emptyWindow && (
         <div className="grid gap-6 md:grid-cols-2">
           <Calendar
             mode="single"
@@ -178,7 +261,13 @@ function DayScreen({ appointmentTypeId }: { appointmentTypeId: string }) {
             required
             selected={effectiveDate}
             onSelect={pickDate}
-            disabled={[{ before: dateWindow.start }, { after: dateWindow.end }]}
+            disabled={[
+              { before: dateWindow.start },
+              { after: dateWindow.end },
+              (day) =>
+                isWithinWindow(day, dateWindow) &&
+                !(availability?.dates.has(toUrlDate(day)) ?? false),
+            ]}
             startMonth={dateWindow.start}
             endMonth={dateWindow.end}
           />
