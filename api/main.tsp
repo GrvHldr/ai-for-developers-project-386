@@ -43,7 +43,18 @@ model AppointmentTypeInput {
 }
 
 /**
- * A bookable time interval generated from an appointment type.
+ * Availability state of a slot.
+ */
+enum SlotStatus {
+  /** The slot is free and can be booked by a guest. */
+  free: "free",
+
+  /** The slot is already taken by an appointment. */
+  taken: "taken",
+}
+
+/**
+ * A time interval of the owner's working day generated from an appointment type.
  */
 model Slot {
   /** Unique identifier of the slot. */
@@ -57,6 +68,9 @@ model Slot {
 
   /** Slot duration in minutes, equal to the appointment type duration. */
   durationMinutes: int32;
+
+  /** Whether the slot is free or already taken. */
+  status: SlotStatus;
 }
 
 /**
@@ -138,9 +152,10 @@ op createAppointmentType(@body input: AppointmentTypeInput):
     };
 
 /**
- * List free slots for a given date.
+ * List all slots tiling the working day for a given date, each with its status.
  * Slots are derived from the appointment type duration and the owner's
- * working hours. Only dates inside the booking window have slots.
+ * working hours. Only dates inside the booking window have slots, and slots
+ * that already started are omitted.
  */
 @route("/dates/{date}/slots")
 @get

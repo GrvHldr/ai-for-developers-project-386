@@ -41,7 +41,7 @@ func (s *Server) ListAppointmentTypes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, types)
 }
 
-// ListSlots returns free slots for the requested date.
+// ListSlots returns all slots of the day with their statuses.
 func (s *Server) ListSlots(w http.ResponseWriter, r *http.Request, date openapi_types.Date, params gen.ListSlotsParams) {
 	slots, err := s.store.ListSlots(r.Context(), date, params.AppointmentTypeId)
 	if err != nil {

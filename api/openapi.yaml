@@ -82,9 +82,10 @@ paths:
     get:
       operationId: listSlots
       description: |-
-        List free slots for a given date.
+        List all slots tiling the working day for a given date, each with its status.
         Slots are derived from the appointment type duration and the owner's
-        working hours. Only dates inside the booking window have slots.
+        working hours. Only dates inside the booking window have slots, and slots
+        that already started are omitted.
       parameters:
         - name: date
           in: path
@@ -235,6 +236,7 @@ components:
         - appointmentTypeId
         - startsAt
         - durationMinutes
+        - status
       properties:
         id:
           type: string
@@ -250,7 +252,17 @@ components:
           type: integer
           format: int32
           description: Slot duration in minutes, equal to the appointment type duration.
-      description: A bookable time interval generated from an appointment type.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/SlotStatus'
+          description: Whether the slot is free or already taken.
+      description: A time interval of the owner's working day generated from an appointment type.
+    SlotStatus:
+      type: string
+      enum:
+        - free
+        - taken
+      description: Availability state of a slot.
 servers:
   - url: http://localhost:8080
     description: Local development server.
