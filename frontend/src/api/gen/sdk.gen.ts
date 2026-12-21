@@ -36,7 +36,10 @@ export const createAppointmentType = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * List upcoming booked appointments. Owner-only operation.
+ * List all booked appointments, including those that have already started.
+ *
+ * Used by the owner's appointment list and by the guest confirmation screen
+ * to recover the created appointment from the URL triplet after a reload.
  */
 export const listAppointments = <ThrowOnError extends boolean = false>(options?: Options<ListAppointmentsData, ThrowOnError>): RequestResult<ListAppointmentsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAppointmentsResponses, unknown, ThrowOnError>({ url: '/appointments', ...options });
 

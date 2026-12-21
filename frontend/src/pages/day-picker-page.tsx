@@ -9,7 +9,6 @@ import { Calendar } from "@/components/ui/calendar";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   addDays,
-  bookingWindow,
   formatDay,
   formatSlotEnd,
   formatSlotTime,
@@ -18,6 +17,7 @@ import {
   timezoneLabel,
   toUrlDate,
 } from "@/lib/booking-dates";
+import { useBookingWindow } from "@/lib/use-booking-window";
 
 // Day screen: the guest picks a day within the 14-day booking window and
 // sees the full tiling of the working day with slot statuses.
@@ -34,7 +34,7 @@ export function DayPickerPage() {
 
 function DayScreen({ appointmentTypeId }: { appointmentTypeId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const dateWindow = useMemo(() => bookingWindow(), []);
+  const dateWindow = useBookingWindow();
 
   const [appointmentType, setAppointmentType] = useState<AppointmentType | null>(null);
   const [typeLoading, setTypeLoading] = useState(true);

@@ -212,7 +212,12 @@ op createBooking(@body input: BookingInput):
       @body body: SlotUnavailableError;
     };
 
-/** List upcoming booked appointments. Owner-only operation. */
+/**
+ * List all booked appointments, including those that have already started.
+ *
+ * Used by the owner's appointment list and by the guest confirmation screen
+ * to recover the created appointment from the URL triplet after a reload.
+ */
 @route("/appointments")
 @get
 op listAppointments(): Appointment[];

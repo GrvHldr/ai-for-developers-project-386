@@ -162,12 +162,11 @@ func (s *memoryStore) ListAvailableDates(
 	}
 
 	now := s.now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	windowEnd := today.AddDate(0, 0, bookingWindowDays-1)
+	windowStart, windowEnd := windowBounds(now)
 
 	rangeStart := localDay(from)
-	if rangeStart.Before(today) {
-		rangeStart = today
+	if rangeStart.Before(windowStart) {
+		rangeStart = windowStart
 	}
 	rangeEnd := localDay(to)
 	if rangeEnd.After(windowEnd) {
@@ -233,9 +232,17 @@ func (s *memoryStore) isTakenLocked(start time.Time, duration time.Duration) boo
 	return false
 }
 
+// windowBounds returns the inclusive local-calendar bounds of the booking
+// window containing now: today through today + 13 days.
+func windowBounds(now time.Time) (start, end time.Time) {
+	start = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	end = start.AddDate(0, 0, bookingWindowDays-1)
+	return start, end
+}
+
 func isDateInWindow(day, now time.Time) bool {
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	return !day.Before(today) && day.Before(today.AddDate(0, 0, bookingWindowDays))
+	windowStart, windowEnd := windowBounds(now)
+	return !day.Before(windowStart) && !day.After(windowEnd)
 }
 
 func slotID(appointmentTypeId string, start time.Time) string {
