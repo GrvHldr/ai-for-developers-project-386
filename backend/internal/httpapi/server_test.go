@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -319,7 +320,6 @@ func TestCreateAppointmentTypeAllowsDuplicateNames(t *testing.T) {
 	}
 }
 
-
 func createAppointmentType(t *testing.T, router http.Handler, input gen.AppointmentTypeInput) gen.AppointmentType {
 	t.Helper()
 	rec := doRequest(t, router, http.MethodPost, "/api/appointment-types", input)
@@ -525,5 +525,303 @@ func TestListSlotsUnknownAppointmentTypeReturnsEmptyList(t *testing.T) {
 	}
 	if slots := decodeJSON[[]gen.Slot](t, rec); len(slots) != 0 {
 		t.Fatalf("expected no slots for an unknown appointment type, got %d", len(slots))
+	}
+}
+
+func bookingInput(slotID string) gen.BookingInput {
+	return gen.BookingInput{
+		SlotId:     slotID,
+		GuestName:  "Иван Петров",
+		GuestEmail: "ivan@example.com",
+	}
+}
+
+func TestCreateBookingCreatesAppointmentAndMarksTileTaken(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Consultation",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	date := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+
+	slotsRec := listSlotsForDate(t, router, date, appointmentType.Id)
+	if slotsRec.Code != http.StatusOK {
+		t.Fatalf("list slots: expected status %d, got %d", http.StatusOK, slotsRec.Code)
+	}
+	slots := decodeJSON[[]gen.Slot](t, slotsRec)
+	chosen := slots[2] // 10:00
+	if chosen.Status != gen.Free {
+		t.Fatalf("expected chosen slot to be free, got %q", chosen.Status)
+	}
+
+	rec := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(chosen.Id))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+
+	appointment := decodeJSON[gen.Appointment](t, rec)
+	if appointment.Id == "" {
+		t.Fatal("expected a non-empty appointment id")
+	}
+	if appointment.AppointmentTypeId != appointmentType.Id {
+		t.Errorf("expected type id %q, got %q", appointmentType.Id, appointment.AppointmentTypeId)
+	}
+	if !appointment.StartsAt.Equal(chosen.StartsAt) {
+		t.Errorf("expected startsAt %s, got %s", chosen.StartsAt, appointment.StartsAt)
+	}
+	if appointment.DurationMinutes != appointmentType.DurationMinutes {
+		t.Errorf("expected duration %d, got %d", appointmentType.DurationMinutes, appointment.DurationMinutes)
+	}
+	if appointment.GuestName != "Иван Петров" || appointment.GuestEmail != "ivan@example.com" {
+		t.Errorf("unexpected guest details: %+v", appointment)
+	}
+	if !appointment.CreatedAt.Equal(now.UTC()) {
+		t.Errorf("expected createdAt %s, got %s", now.UTC(), appointment.CreatedAt)
+	}
+
+	appointmentsRec := doRequest(t, router, http.MethodGet, "/api/appointments", nil)
+	if appointmentsRec.Code != http.StatusOK {
+		t.Fatalf("list appointments: expected status %d, got %d", http.StatusOK, appointmentsRec.Code)
+	}
+	appointments := decodeJSON[[]gen.Appointment](t, appointmentsRec)
+	if len(appointments) != 1 || appointments[0] != appointment {
+		t.Fatalf("expected appointments to contain %+v, got %+v", appointment, appointments)
+	}
+
+	afterRec := listSlotsForDate(t, router, date, appointmentType.Id)
+	after := decodeJSON[[]gen.Slot](t, afterRec)
+	if after[2].Status != gen.Taken {
+		t.Errorf("expected booked tile to be taken, got %q", after[2].Status)
+	}
+	if after[1].Status != gen.Free || after[3].Status != gen.Free {
+		t.Errorf("expected neighboring tiles to stay free, got %q and %q", after[1].Status, after[3].Status)
+	}
+}
+
+func TestCreateBookingRejectsRebookingWithSlotUnavailable(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Consultation",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	date := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+	slots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, appointmentType.Id))
+	slotID := slots[0].Id
+
+	first := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(slotID))
+	if first.Code != http.StatusOK {
+		t.Fatalf("first booking: expected status %d, got %d: %s", http.StatusOK, first.Code, first.Body.String())
+	}
+
+	second := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(slotID))
+	if second.Code != http.StatusConflict {
+		t.Fatalf("second booking: expected status %d, got %d: %s", http.StatusConflict, second.Code, second.Body.String())
+	}
+	body := decodeJSON[gen.SlotUnavailableError](t, second)
+	if body.Code != gen.SlotUnavailable {
+		t.Errorf("expected code %q, got %q", gen.SlotUnavailable, body.Code)
+	}
+
+	listRec := doRequest(t, router, http.MethodGet, "/api/appointments", nil)
+	appointments := decodeJSON[[]gen.Appointment](t, listRec)
+	if len(appointments) != 1 {
+		t.Fatalf("expected exactly one appointment, got %d", len(appointments))
+	}
+}
+
+func TestCreateBookingRejectsOverlapAndAllowsTouchingAcrossTypes(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	thirty := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Thirty",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	fifteen := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Fifteen",
+		Description:     "Fifteen minute call",
+		DurationMinutes: 15,
+	})
+	date := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+
+	thirtySlots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, thirty.Id))
+	// 09:00-09:30 booked with a 30 minute type.
+	first := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(thirtySlots[0].Id))
+	if first.Code != http.StatusOK {
+		t.Fatalf("first booking: expected status %d, got %d: %s", http.StatusOK, first.Code, first.Body.String())
+	}
+
+	fifteenSlots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, fifteen.Id))
+	// 09:00-09:15 and 09:15-09:30 overlap and are taken; 09:30-09:45 touches the end.
+	if fifteenSlots[0].Status != gen.Taken || fifteenSlots[1].Status != gen.Taken {
+		t.Errorf("expected overlapping tiles to be taken, got %q, %q", fifteenSlots[0].Status, fifteenSlots[1].Status)
+	}
+	if fifteenSlots[2].Status != gen.Free {
+		t.Errorf("expected touching tile to stay free, got %q", fifteenSlots[2].Status)
+	}
+	if fifteenSlots[3].Status != gen.Free {
+		t.Errorf("expected tile after the overlapping range to stay free, got %q", fifteenSlots[3].Status)
+	}
+
+	overlap := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(fifteenSlots[1].Id))
+	if overlap.Code != http.StatusConflict {
+		t.Fatalf("overlap booking: expected status %d, got %d: %s", http.StatusConflict, overlap.Code, overlap.Body.String())
+	}
+	if body := decodeJSON[gen.SlotUnavailableError](t, overlap); body.Code != gen.SlotUnavailable {
+		t.Errorf("expected code %q, got %q", gen.SlotUnavailable, body.Code)
+	}
+
+	touching := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(fifteenSlots[2].Id))
+	if touching.Code != http.StatusOK {
+		t.Fatalf("touching booking: expected status %d, got %d: %s", http.StatusOK, touching.Code, touching.Body.String())
+	}
+}
+
+func TestCreateBookingConcurrentSameSlotHasOneWinner(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Consultation",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	date := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+	slots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, appointmentType.Id))
+	slotID := slots[0].Id
+
+	const attempts = 8
+	payload, err := json.Marshal(bookingInput(slotID))
+	if err != nil {
+		t.Fatalf("failed to encode request body: %v", err)
+	}
+
+	type result struct {
+		code int
+		body string
+	}
+	results := make(chan result, attempts)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			req := httptest.NewRequest(http.MethodPost, "/api/bookings", bytes.NewReader(payload))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			results <- result{code: rec.Code, body: rec.Body.String()}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	successes := 0
+	conflicts := 0
+	for res := range results {
+		switch res.code {
+		case http.StatusOK:
+			successes++
+		case http.StatusConflict:
+			conflicts++
+			var body gen.SlotUnavailableError
+			if err := json.Unmarshal([]byte(res.body), &body); err != nil {
+				t.Errorf("failed to decode conflict body %q: %v", res.body, err)
+			} else if body.Code != gen.SlotUnavailable {
+				t.Errorf("expected code %q, got %q", gen.SlotUnavailable, body.Code)
+			}
+		default:
+			t.Errorf("unexpected status %d: %s", res.code, res.body)
+		}
+	}
+	if successes != 1 || conflicts != attempts-1 {
+		t.Fatalf("expected 1 success and %d conflicts, got %d successes and %d conflicts", attempts-1, successes, conflicts)
+	}
+
+	listRec := doRequest(t, router, http.MethodGet, "/api/appointments", nil)
+	appointments := decodeJSON[[]gen.Appointment](t, listRec)
+	if len(appointments) != 1 {
+		t.Fatalf("expected exactly one appointment, got %d", len(appointments))
+	}
+}
+
+func TestCreateBookingRejectsSlotsOutsideCurrentGridOrWindow(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Consultation",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+
+	localStart := func(date time.Time, hour, minute int) time.Time {
+		return date.Add(time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute)
+	}
+	inWindowDay := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+	today := time.Date(2026, time.December, 21, 0, 0, 0, 0, time.Local)
+	outOfWindowDay := time.Date(2027, time.January, 4, 0, 0, 0, 0, time.Local)
+	pastDay := time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+	canonical := func(start time.Time) string {
+		return appointmentType.Id + "/" + start.UTC().Format(time.RFC3339)
+	}
+
+	cases := []struct {
+		name   string
+		slotID string
+	}{
+		{name: "malformed id", slotID: "not-a-slot"},
+		{name: "unknown appointment type", slotID: "missing-type/2026-12-23T07:00:00Z"},
+		{
+			name:   "not on the derived grid",
+			slotID: canonical(localStart(inWindowDay, 9, 17)),
+		},
+		{
+			name:   "outside booking window",
+			slotID: canonical(localStart(outOfWindowDay, 9, 0)),
+		},
+		{
+			name:   "past day",
+			slotID: canonical(localStart(pastDay, 9, 0)),
+		},
+		{
+			name:   "already started today",
+			slotID: canonical(localStart(today, 9, 0)),
+		},
+		{
+			name:   "non-canonical offset form",
+			slotID: appointmentType.Id + "/" + localStart(inWindowDay, 10, 0).UTC().Format("2006-01-02T15:04:05+00:00"),
+		},
+		{
+			name:   "lowercase z",
+			slotID: appointmentType.Id + "/" + strings.TrimSuffix(localStart(inWindowDay, 10, 0).UTC().Format(time.RFC3339), "Z") + "z",
+		},
+		{
+			name:   "fractional seconds",
+			slotID: appointmentType.Id + "/" + localStart(inWindowDay, 10, 0).UTC().Format("2006-01-02T15:04:05.000Z"),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(tc.slotID))
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("expected status %d, got %d: %s", http.StatusConflict, rec.Code, rec.Body.String())
+			}
+			body := decodeJSON[gen.SlotUnavailableError](t, rec)
+			if body.Code != gen.SlotUnavailable {
+				t.Errorf("expected code %q, got %q", gen.SlotUnavailable, body.Code)
+			}
+		})
+	}
+
+	listRec := doRequest(t, router, http.MethodGet, "/api/appointments", nil)
+	if appointments := decodeJSON[[]gen.Appointment](t, listRec); len(appointments) != 0 {
+		t.Fatalf("expected no appointments after rejected bookings, got %d", len(appointments))
 	}
 }

@@ -63,7 +63,11 @@ paths:
   /bookings:
     post:
       operationId: createBooking
-      description: Reserve a free slot on behalf of a guest.
+      description: |-
+        Reserve a free slot on behalf of a guest.
+
+        Returns 409 with code "slotUnavailable" when the slot is already taken or
+        is no longer offered (stale, out of the booking window, or unknown).
       parameters: []
       responses:
         '200':
@@ -72,6 +76,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Appointment'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotUnavailableError'
       requestBody:
         required: true
         content:
@@ -195,6 +205,11 @@ components:
           type: integer
           format: int32
       description: Payload for creating a new appointment type (owner only).
+    BookingErrorCode:
+      type: string
+      enum:
+        - slotUnavailable
+      description: Machine-readable booking error codes.
     BookingInput:
       type: object
       required:
@@ -263,6 +278,22 @@ components:
         - free
         - taken
       description: Availability state of a slot.
+    SlotUnavailableError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          allOf:
+            - $ref: '#/components/schemas/BookingErrorCode'
+          description: Machine-readable reason code.
+        message:
+          type: string
+          description: Human-readable error message.
+      description: |-
+        Error payload returned when a booking cannot be created because the slot
+        is no longer available.
 servers:
   - url: http://localhost:8080
     description: Local development server.

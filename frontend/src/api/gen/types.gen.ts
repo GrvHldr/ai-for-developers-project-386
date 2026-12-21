@@ -70,6 +70,11 @@ export type AppointmentTypeInput = {
 };
 
 /**
+ * Machine-readable booking error codes.
+ */
+export type BookingErrorCode = 'slotUnavailable';
+
+/**
  * Payload used by a guest to reserve a free slot.
  */
 export type BookingInput = {
@@ -135,6 +140,21 @@ export type Slot = {
  */
 export type SlotStatus = 'free' | 'taken';
 
+/**
+ * Error payload returned when a booking cannot be created because the slot
+ * is no longer available.
+ */
+export type SlotUnavailableError = {
+    /**
+     * Machine-readable reason code.
+     */
+    code: BookingErrorCode;
+    /**
+     * Human-readable error message.
+     */
+    message: string;
+};
+
 export type ListAppointmentTypesData = {
     body?: never;
     path?: never;
@@ -198,6 +218,15 @@ export type CreateBookingData = {
     query?: never;
     url: '/bookings';
 };
+
+export type CreateBookingErrors = {
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: SlotUnavailableError;
+};
+
+export type CreateBookingError = CreateBookingErrors[keyof CreateBookingErrors];
 
 export type CreateBookingResponses = {
     /**

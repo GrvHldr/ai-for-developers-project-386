@@ -128,6 +128,26 @@ model ErrorResponse {
   message: string;
 }
 
+/**
+ * Machine-readable booking error codes.
+ */
+enum BookingErrorCode {
+  /** The slot is no longer offered or was taken by another guest. */
+  slotUnavailable: "slotUnavailable",
+}
+
+/**
+ * Error payload returned when a booking cannot be created because the slot
+ * is no longer available.
+ */
+model SlotUnavailableError {
+  /** Machine-readable reason code. */
+  code: BookingErrorCode;
+
+  /** Human-readable error message. */
+  message: string;
+}
+
 /** Liveness probe used by smoke tests. */
 @route("/healthz")
 @get
@@ -161,10 +181,23 @@ op createAppointmentType(@body input: AppointmentTypeInput):
 @get
 op listSlots(@path date: plainDate, @query appointmentTypeId: string): Slot[];
 
-/** Reserve a free slot on behalf of a guest. */
+/**
+ * Reserve a free slot on behalf of a guest.
+ *
+ * Returns 409 with code "slotUnavailable" when the slot is already taken or
+ * is no longer offered (stale, out of the booking window, or unknown).
+ */
 @route("/bookings")
 @post
-op createBooking(@body input: BookingInput): Appointment;
+op createBooking(@body input: BookingInput):
+  | {
+      @statusCode statusCode: 200;
+      @body body: Appointment;
+    }
+  | {
+      @statusCode statusCode: 409;
+      @body body: SlotUnavailableError;
+    };
 
 /** List upcoming booked appointments. Owner-only operation. */
 @route("/appointments")

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAppointmentTypeData, CreateAppointmentTypeErrors, CreateAppointmentTypeResponses, CreateBookingData, CreateBookingResponses, HealthzData, HealthzResponses, ListAppointmentsData, ListAppointmentsResponses, ListAppointmentTypesData, ListAppointmentTypesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
+import type { CreateAppointmentTypeData, CreateAppointmentTypeErrors, CreateAppointmentTypeResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, HealthzData, HealthzResponses, ListAppointmentsData, ListAppointmentsResponses, ListAppointmentTypesData, ListAppointmentTypesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -42,8 +42,11 @@ export const listAppointments = <ThrowOnError extends boolean = false>(options?:
 
 /**
  * Reserve a free slot on behalf of a guest.
+ *
+ * Returns 409 with code "slotUnavailable" when the slot is already taken or
+ * is no longer offered (stale, out of the booking window, or unknown).
  */
-export const createBooking = <ThrowOnError extends boolean = false>(options: Options<CreateBookingData, ThrowOnError>): RequestResult<CreateBookingResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateBookingResponses, unknown, ThrowOnError>({
+export const createBooking = <ThrowOnError extends boolean = false>(options: Options<CreateBookingData, ThrowOnError>): RequestResult<CreateBookingResponses, CreateBookingErrors, ThrowOnError> => (options.client ?? client).post<CreateBookingResponses, CreateBookingErrors, ThrowOnError>({
     url: '/bookings',
     ...options,
     headers: {
