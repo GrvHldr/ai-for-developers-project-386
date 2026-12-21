@@ -17,6 +17,11 @@ export interface Slot {
   durationMinutes: number;
 }
 
+/** A tile of the working day: free (bookable) or taken (already booked). */
+export interface DayTile extends Slot {
+  status: "free" | "taken";
+}
+
 export const APPOINTMENT_TYPES: AppointmentType[] = [
   {
     id: "type-intro",
@@ -71,18 +76,18 @@ export function windowDays(): Date[] {
   return Array.from({ length: 14 }, (_, index) => addDays(start, index));
 }
 
-/** Slots tile the owner's working day 10:00–18:00 back to back. */
-function generateSlots(day: Date, type: AppointmentType): Slot[] {
+/** A tile of the working day: free (bookable) or taken (already booked). */
+export interface DayTile extends Slot {
+  status: "free" | "taken";
+}
+
+/** All tiles of the working day 10:00–18:00, each free or taken. */
+function dayTiles(day: Date, type: AppointmentType): DayTile[] {
   const today = startOfToday();
   const dayIndex = Math.round((day.getTime() - today.getTime()) / 86400000);
   if (dayIndex < 0 || dayIndex > 13) return [];
 
-  // Some days are fully booked so the calendar shows blocked days.
-  if (dayIndex === 1 || dayIndex === 6) return [];
-  // Late in the window only a couple of slots are left.
-  const stopAfter = dayIndex >= 11 ? 2 : Number.POSITIVE_INFINITY;
-
-  const slots: Slot[] = [];
+  const tiles: DayTile[] = [];
   const startMinutes = 10 * 60;
   const endMinutes = 18 * 60;
   for (
@@ -90,9 +95,12 @@ function generateSlots(day: Date, type: AppointmentType): Slot[] {
     minutes + type.durationMinutes <= endMinutes;
     minutes += type.durationMinutes, index++
   ) {
-    // Deterministic gaps so different days/types look different.
-    if ((dayIndex + index) % 4 === 3) continue;
-    if (index >= stopAfter) break;
+    // Deterministic occupancy so different days/types look different.
+    let taken = (dayIndex + index) % 4 === 3;
+    // Some days are fully booked so the calendar shows blocked days.
+    if (dayIndex === 1 || dayIndex === 6) taken = true;
+    // Late in the window only a couple of slots are left.
+    if (dayIndex >= 11 && index >= 2) taken = true;
     const startsAt = new Date(
       day.getFullYear(),
       day.getMonth(),
@@ -100,18 +108,24 @@ function generateSlots(day: Date, type: AppointmentType): Slot[] {
       Math.floor(minutes / 60),
       minutes % 60,
     );
-    slots.push({
+    tiles.push({
       id: `slot-${dayIndex}-${type.id}-${index}`,
       appointmentTypeId: type.id,
       startsAt: startsAt.toISOString(),
       durationMinutes: type.durationMinutes,
+      status: taken ? "taken" : "free",
     });
   }
-  return slots;
+  return tiles;
 }
 
 export function slotsFor(day: Date): Slot[] {
-  return generateSlots(day, PICKED_TYPE);
+  return dayTiles(day, PICKED_TYPE).filter((tile) => tile.status === "free");
+}
+
+/** All tiles with statuses — for the «Статус слотов» list (#20). */
+export function tilesFor(day: Date): DayTile[] {
+  return dayTiles(day, PICKED_TYPE);
 }
 
 /** Emulates the future listAvailableDates(from, to, typeId) — #16. */
@@ -119,10 +133,10 @@ export function availableDays(): Date[] {
   return windowDays().filter((day) => slotsFor(day).length > 0);
 }
 
-export function findSlot(slotId: string | null): Slot | undefined {
+export function findSlot(slotId: string | null): DayTile | undefined {
   if (!slotId) return undefined;
   for (const day of windowDays()) {
-    const slot = slotsFor(day).find((item) => item.id === slotId);
+    const slot = tilesFor(day).find((item) => item.id === slotId);
     if (slot) return slot;
   }
   return undefined;

@@ -15,6 +15,7 @@ import {
   fromUrlDate,
   sameDay,
   slotsFor,
+  tilesFor,
   timezoneLabel,
   toUrlDate,
 } from "./mock-data";
@@ -35,7 +36,7 @@ export function VariantA({
     return availableDays().find((day) => sameDay(day, today)) ?? availableDays()[0];
   });
   const slot = findSlot(params.get("slotId"));
-  const slots = date ? slotsFor(date) : [];
+  const tiles = date ? tilesFor(date) : [];
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -78,27 +79,36 @@ export function VariantA({
           endMonth={window.end}
         />
         <div className="space-y-2">
-          <p className="text-sm font-medium">{date ? formatDay(date) : "Выберите день"}</p>
+          <p className="text-sm font-medium">Статус слотов</p>
+          <p className="text-sm text-muted-foreground">
+            {date ? formatDay(date) : "Выберите день"}
+          </p>
           <p className="text-xs text-muted-foreground">Таймзона: {timezoneLabel()}</p>
           {!loaded && <p className="text-sm text-muted-foreground">Загрузка…</p>}
-          {loaded && date && slots.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              На этот день нет свободных слотов — выберите другой.
-            </p>
+          {loaded && date && tiles.length === 0 && (
+            <p className="text-sm text-muted-foreground">Выберите другой день.</p>
           )}
-          <div className="grid max-h-80 grid-cols-3 gap-2 overflow-auto pr-1">
+          <div className="flex max-h-96 flex-col gap-2 overflow-auto pr-1">
             {loaded &&
-              slots.map((item) => (
-                <Button
-                  key={item.id}
-                  variant={slot?.id === item.id ? "default" : "outline"}
-                  onClick={() => pickSlot(item.id)}
-                >
-                  {formatSlotTime(item.startsAt)}
-                </Button>
-              ))}
+              tiles.map((tile) => {
+                const isFree = tile.status === "free";
+                return (
+                  <Button
+                    key={tile.id}
+                    variant={slot?.id === tile.id ? "default" : "outline"}
+                    className="justify-between"
+                    disabled={!isFree}
+                    onClick={() => isFree && pickSlot(tile.id)}
+                  >
+                    <span>{formatSlotTime(tile.startsAt)}</span>
+                    <span className={isFree ? "text-xs" : "text-xs line-through opacity-60"}>
+                      {isFree ? "Свободен" : "Занят"}
+                    </span>
+                  </Button>
+                );
+              })}
           </div>
-          {slot && (
+          {slot?.status === "free" && (
             <Button
               className="w-full"
               title={`/book?appointmentTypeId&date=${date && toUrlDate(date)}&slotId=${slot.id}`}
@@ -109,8 +119,9 @@ export function VariantA({
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        День по умолчанию: сегодня, если у него есть слоты, иначе первый доступный день.
-        «Продолжить» ведёт на /book (вне прототипа).
+        Правая колонка — «Статус слотов»: весь тайлинг рабочего дня со статусом каждой строки;
+        «Занят» не кликабелен. День по умолчанию: сегодня, если у него есть слоты, иначе первый
+        доступный день. «Продолжить» ведёт на /book (вне прототипа).
       </p>
     </section>
   );
