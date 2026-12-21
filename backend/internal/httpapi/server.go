@@ -76,7 +76,7 @@ func (s *Server) CreateAppointmentType(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, gen.ErrorResponse{Message: validationErr.Message})
 			return
 		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeJSON(w, http.StatusInternalServerError, gen.ErrorResponse{Message: "internal server error"})
 		return
 	}
 

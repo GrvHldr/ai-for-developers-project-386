@@ -43,15 +43,11 @@ export function AppointmentTypesAdminPage() {
   }
 
   useEffect(() => {
-    listAppointmentTypes().then(({ data, error }) => {
-      if (error) {
-        setListError("Не удалось загрузить типы встреч");
-      } else {
-        setListError(null);
-        setAppointmentTypes(data ?? []);
-      }
+    async function load() {
+      await refreshAppointmentTypes();
       setLoading(false);
-    });
+    }
+    void load();
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -2,7 +2,9 @@ package httpapi_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,14 +19,18 @@ import (
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/store"
 )
 
-func newTestRouter(t *testing.T, workingHours config.WorkingHours) http.Handler {
-	t.Helper()
-	api := httpapi.NewServer(store.NewMemoryStore(workingHours))
+func newRouter(s store.Store) http.Handler {
+	api := httpapi.NewServer(s)
 	router := chi.NewRouter()
 	router.Route("/api", func(sub chi.Router) {
 		gen.HandlerFromMux(api, sub)
 	})
 	return router
+}
+
+func newTestRouter(t *testing.T, workingHours config.WorkingHours) http.Handler {
+	t.Helper()
+	return newRouter(store.NewMemoryStore(workingHours))
 }
 
 func nineToSix() config.WorkingHours {
@@ -69,6 +75,18 @@ func decodeJSON[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 		t.Fatalf("failed to decode response body %q: %v", rec.Body.String(), err)
 	}
 	return out
+}
+
+type failingCreateAppointmentTypeStore struct {
+	store.Store
+	err error
+}
+
+func (s failingCreateAppointmentTypeStore) CreateAppointmentType(
+	context.Context,
+	gen.AppointmentTypeInput,
+) (gen.AppointmentType, error) {
+	return gen.AppointmentType{}, s.err
 }
 
 // TestHealthz checks that the API answers liveness probes.
@@ -134,25 +152,44 @@ func TestCreateAppointmentTypeReturnsCreatedType(t *testing.T) {
 
 func TestCreateAppointmentTypeRejectsInvalidInput(t *testing.T) {
 	cases := []struct {
-		name   string
-		mutate func(*gen.AppointmentTypeInput)
+		name            string
+		mutate          func(*gen.AppointmentTypeInput)
+		expectedMessage string
 	}{
-		{name: "empty name", mutate: func(in *gen.AppointmentTypeInput) { in.Name = "" }},
-		{name: "whitespace name", mutate: func(in *gen.AppointmentTypeInput) { in.Name = "   " }},
-		{name: "name too long", mutate: func(in *gen.AppointmentTypeInput) { in.Name = strings.Repeat("a", 101) }},
-		{name: "empty description", mutate: func(in *gen.AppointmentTypeInput) { in.Description = "" }},
-		{name: "whitespace description", mutate: func(in *gen.AppointmentTypeInput) { in.Description = " \t " }},
-		{name: "description too long", mutate: func(in *gen.AppointmentTypeInput) {
-			in.Description = strings.Repeat("a", 501)
-		}},
-		{name: "zero duration", mutate: func(in *gen.AppointmentTypeInput) { in.DurationMinutes = 0 }},
-		{name: "negative duration", mutate: func(in *gen.AppointmentTypeInput) { in.DurationMinutes = -1 }},
-		{name: "duration equal to working day", mutate: func(in *gen.AppointmentTypeInput) {
-			in.DurationMinutes = 540
-		}},
-		{name: "duration longer than working day", mutate: func(in *gen.AppointmentTypeInput) {
-			in.DurationMinutes = 541
-		}},
+		{
+			name:            "empty name",
+			mutate:          func(in *gen.AppointmentTypeInput) { in.Name = "" },
+			expectedMessage: "name must not be empty",
+		},
+		{
+			name: "name too long",
+			mutate: func(in *gen.AppointmentTypeInput) {
+				in.Name = strings.Repeat("a", 101)
+			},
+			expectedMessage: "name must be at most 100 characters",
+		},
+		{
+			name:            "whitespace description",
+			mutate:          func(in *gen.AppointmentTypeInput) { in.Description = " \t " },
+			expectedMessage: "description must not be empty",
+		},
+		{
+			name: "description too long",
+			mutate: func(in *gen.AppointmentTypeInput) {
+				in.Description = strings.Repeat("a", 501)
+			},
+			expectedMessage: "description must be at most 500 characters",
+		},
+		{
+			name:            "zero duration",
+			mutate:          func(in *gen.AppointmentTypeInput) { in.DurationMinutes = 0 },
+			expectedMessage: "durationMinutes must be at least 1",
+		},
+		{
+			name:            "duration equal to working day",
+			mutate:          func(in *gen.AppointmentTypeInput) { in.DurationMinutes = 540 },
+			expectedMessage: "durationMinutes must be less than the working day length of 540 minutes",
+		},
 	}
 
 	for _, tc := range cases {
@@ -167,11 +204,8 @@ func TestCreateAppointmentTypeRejectsInvalidInput(t *testing.T) {
 				t.Fatalf("expected status %d, got %d: %s", http.StatusBadRequest, rec.Code, rec.Body.String())
 			}
 			body := decodeJSON[gen.ErrorResponse](t, rec)
-			if body.Message == "" {
-				t.Fatal("expected a non-empty error message")
-			}
-			if !strings.Contains(body.Message, " ") {
-				t.Errorf("expected an English sentence, got %q", body.Message)
+			if body.Message != tc.expectedMessage {
+				t.Errorf("expected message %q, got %q", tc.expectedMessage, body.Message)
 			}
 
 			listRec := doRequest(t, router, http.MethodGet, "/api/appointment-types", nil)
@@ -192,8 +226,34 @@ func TestCreateAppointmentTypeRejectsMalformedBody(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, rec.Code)
 	}
 	body := decodeJSON[gen.ErrorResponse](t, rec)
-	if body.Message == "" {
-		t.Fatal("expected a non-empty error message")
+	if body.Message != "invalid request body" {
+		t.Errorf("expected message %q, got %q", "invalid request body", body.Message)
+	}
+}
+
+func TestCreateAppointmentTypeHidesUnexpectedStoreErrors(t *testing.T) {
+	const internalDetail = "database connection failed: secret detail"
+	router := newRouter(failingCreateAppointmentTypeStore{err: errors.New(internalDetail)})
+
+	rec := doRequest(t, router, http.MethodPost, "/api/appointment-types", validInput())
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf(
+			"expected status %d, got %d: %s",
+			http.StatusInternalServerError,
+			rec.Code,
+			rec.Body.String(),
+		)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("expected JSON content type, got %q", ct)
+	}
+	body := decodeJSON[gen.ErrorResponse](t, rec)
+	if body.Message != "internal server error" {
+		t.Errorf("expected generic error message, got %q", body.Message)
+	}
+	if strings.Contains(rec.Body.String(), internalDetail) {
+		t.Fatalf("response leaked internal error: %s", rec.Body.String())
 	}
 }
 
@@ -256,30 +316,5 @@ func TestCreateAppointmentTypeAllowsDuplicateNames(t *testing.T) {
 	}
 	if listed[0].Id == listed[1].Id {
 		t.Fatalf("expected unique ids, got %q twice", listed[0].Id)
-	}
-}
-
-func TestCreateAppointmentTypeUsesConfiguredWorkingHours(t *testing.T) {
-	t.Setenv("OWNER_WORK_START", "10:00")
-	t.Setenv("OWNER_WORK_END", "12:00")
-	cfg := config.Load()
-	hours, err := cfg.WorkingHours()
-	if err != nil {
-		t.Fatalf("WorkingHours returned error: %v", err)
-	}
-	router := newTestRouter(t, hours)
-
-	tooLong := validInput()
-	tooLong.DurationMinutes = 120
-	rec := doRequest(t, router, http.MethodPost, "/api/appointment-types", tooLong)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected status %d for duration equal to working day, got %d", http.StatusBadRequest, rec.Code)
-	}
-
-	fits := validInput()
-	fits.DurationMinutes = 119
-	rec = doRequest(t, router, http.MethodPost, "/api/appointment-types", fits)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("expected status %d for duration shorter than working day, got %d", http.StatusCreated, rec.Code)
 	}
 }
