@@ -81,6 +81,8 @@ hexlet/project-action and must not be edited.
 Commit messages follow Conventional Commits. History before the
 `quality-gates-start` tag predates this rule and is exempt.
 
+Implementation Commit references the ticket it is closing, for example feat: book a free slot (#12)
+
 ## Agent skills
 
 ### Issue tracker
