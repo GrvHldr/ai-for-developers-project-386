@@ -53,10 +53,10 @@ describe("App routing", () => {
     expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
   });
 
-  it('renders the booking page at "/book"', () => {
+  it('redirects from "/book" without a full booking triplet to "/types"', () => {
     renderAppAt("/book");
 
-    expect(screen.getByRole("heading", { name: "Запись на звонок" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
   });
 
   it('renders the admin page at "/admin"', () => {

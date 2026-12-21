@@ -168,7 +168,7 @@ describe("Day screen (/dates)", () => {
     expect(currentLocation().params.get("appointmentTypeId")).toBe("type-1");
     expect(currentLocation().params.get("date")).toBe("2026-12-23");
     expect(currentLocation().params.get("slotId")).toBe(pickedSlotId);
-    expect(screen.getByRole("heading", { name: "Запись на звонок" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Данные гостя" })).toBeInTheDocument();
   });
 
   it("clears slotId when the day changes", async () => {

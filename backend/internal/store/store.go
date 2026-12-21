@@ -39,9 +39,9 @@ func WithClock(now func() time.Time) Option {
 	}
 }
 
-// ErrNotImplemented is returned by store operations that depend on
-// domain logic which is not part of the skeleton.
-var ErrNotImplemented = errors.New("not implemented yet")
+// ErrSlotUnavailable is returned when a requested slot cannot be booked
+// because it is unknown, stale, out of the booking window, or already taken.
+var ErrSlotUnavailable = errors.New("slot unavailable")
 
 // ValidationError reports invalid input that the caller should reject.
 type ValidationError struct {
@@ -73,6 +73,7 @@ type memoryStore struct {
 	mu               sync.RWMutex
 	workingHours     config.WorkingHours
 	appointmentTypes []gen.AppointmentType
+	appointments     []gen.Appointment
 	now              func() time.Time
 }
 
@@ -81,6 +82,7 @@ func NewMemoryStore(workingHours config.WorkingHours, opts ...Option) Store {
 	s := &memoryStore{
 		workingHours:     workingHours,
 		appointmentTypes: []gen.AppointmentType{},
+		appointments:     []gen.Appointment{},
 		now:              time.Now,
 	}
 	for _, opt := range opts {
@@ -111,8 +113,7 @@ func (s *memoryStore) ListSlots(
 
 	day := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.Local)
 	now := s.now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	if day.Before(today) || !day.Before(today.AddDate(0, 0, bookingWindowDays)) {
+	if !isDateInWindow(day, now) {
 		return []gen.Slot{}, nil
 	}
 
@@ -122,20 +123,21 @@ func (s *memoryStore) ListSlots(
 	}
 
 	duration := time.Duration(appointmentType.DurationMinutes) * time.Minute
-	workStart := day.Add(s.workingHours.Start)
-	workEnd := day.Add(s.workingHours.End)
-
 	slots := []gen.Slot{}
-	for start := workStart; !start.Add(duration).After(workEnd); start = start.Add(duration) {
+	for _, start := range s.slotStartsLocked(appointmentType, day) {
 		if !start.After(now) {
 			continue
+		}
+		status := gen.Free
+		if s.isTakenLocked(start, duration) {
+			status = gen.Taken
 		}
 		slots = append(slots, gen.Slot{
 			Id:                slotID(appointmentType.Id, start),
 			AppointmentTypeId: appointmentType.Id,
 			StartsAt:          start.UTC(),
 			DurationMinutes:   appointmentType.DurationMinutes,
-			Status:            gen.Free,
+			Status:            status,
 		})
 	}
 	return slots, nil
@@ -150,14 +152,72 @@ func (s *memoryStore) findAppointmentTypeLocked(id string) (gen.AppointmentType,
 	return gen.AppointmentType{}, false
 }
 
+// slotStartsLocked derives the working-day grid for an appointment type:
+// tiles laid back to back from the working day start, omitting any tile that
+// would end after the working day end.
+func (s *memoryStore) slotStartsLocked(appointmentType gen.AppointmentType, day time.Time) []time.Time {
+	duration := time.Duration(appointmentType.DurationMinutes) * time.Minute
+	workStart := day.Add(s.workingHours.Start)
+	workEnd := day.Add(s.workingHours.End)
+
+	starts := []time.Time{}
+	for start := workStart; !start.Add(duration).After(workEnd); start = start.Add(duration) {
+		starts = append(starts, start)
+	}
+	return starts
+}
+
+// isTakenLocked reports whether [start, end) strictly intersects any
+// appointment, regardless of appointment type. Touching boundaries are allowed.
+func (s *memoryStore) isTakenLocked(start time.Time, duration time.Duration) bool {
+	end := start.Add(duration)
+	for _, appointment := range s.appointments {
+		appointmentStart := appointment.StartsAt
+		appointmentEnd := appointmentStart.Add(
+			time.Duration(appointment.DurationMinutes) * time.Minute,
+		)
+		if appointmentStart.Before(end) && start.Before(appointmentEnd) {
+			return true
+		}
+	}
+	return false
+}
+
+func isDateInWindow(day, now time.Time) bool {
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	return !day.Before(today) && day.Before(today.AddDate(0, 0, bookingWindowDays))
+}
+
 func slotID(appointmentTypeId string, start time.Time) string {
 	return appointmentTypeId + "/" + start.UTC().Format(time.RFC3339)
 }
 
+// decodeSlotID parses a canonical slot id produced by slotID. It accepts only
+// the exact canonical UTC RFC 3339 form.
+func decodeSlotID(id string) (string, time.Time, bool) {
+	appointmentTypeId, rawStart, found := strings.Cut(id, "/")
+	if !found || appointmentTypeId == "" || rawStart == "" {
+		return "", time.Time{}, false
+	}
+	parsed, err := time.Parse(time.RFC3339, rawStart)
+	if err != nil {
+		return "", time.Time{}, false
+	}
+	start := parsed.UTC()
+	if rawStart != start.Format(time.RFC3339) {
+		return "", time.Time{}, false
+	}
+	return appointmentTypeId, start, true
+}
+
 // ListAppointments returns booked appointments.
 func (s *memoryStore) ListAppointments(_ context.Context) ([]gen.Appointment, error) {
-	// TODO: return upcoming appointments created from confirmed bookings.
-	return []gen.Appointment{}, nil
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	appointments := make([]gen.Appointment, len(s.appointments))
+	copy(appointments, s.appointments)
+	return appointments, nil
 }
 
 // CreateAppointmentType validates and stores a new appointment type.
@@ -180,10 +240,58 @@ func (s *memoryStore) CreateAppointmentType(_ context.Context, input gen.Appoint
 }
 
 // CreateBooking reserves a slot and records the resulting appointment.
-func (s *memoryStore) CreateBooking(_ context.Context, _ gen.BookingInput) (gen.Appointment, error) {
-	// TODO: reserve the slot atomically so that appointments never overlap,
-	// even when multiple guests request the same slot concurrently.
-	return gen.Appointment{}, ErrNotImplemented
+//
+// The whole derive-validate-create sequence runs under the store write lock,
+// so concurrent bookings for the same slot have exactly one winner. Every
+// rejection (unknown, stale, out of window, or taken slot) returns
+// ErrSlotUnavailable.
+func (s *memoryStore) CreateBooking(_ context.Context, input gen.BookingInput) (gen.Appointment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	appointmentTypeId, start, ok := decodeSlotID(input.SlotId)
+	if !ok {
+		return gen.Appointment{}, ErrSlotUnavailable
+	}
+	appointmentType, ok := s.findAppointmentTypeLocked(appointmentTypeId)
+	if !ok {
+		return gen.Appointment{}, ErrSlotUnavailable
+	}
+
+	now := s.now()
+	localStart := start.In(time.Local)
+	day := time.Date(localStart.Year(), localStart.Month(), localStart.Day(), 0, 0, 0, 0, time.Local)
+	if !isDateInWindow(day, now) {
+		return gen.Appointment{}, ErrSlotUnavailable
+	}
+
+	onGrid := false
+	for _, gridStart := range s.slotStartsLocked(appointmentType, day) {
+		if gridStart.Equal(start) {
+			onGrid = true
+			break
+		}
+	}
+	if !onGrid || !start.After(now) {
+		return gen.Appointment{}, ErrSlotUnavailable
+	}
+
+	duration := time.Duration(appointmentType.DurationMinutes) * time.Minute
+	if s.isTakenLocked(start, duration) {
+		return gen.Appointment{}, ErrSlotUnavailable
+	}
+
+	appointment := gen.Appointment{
+		Id:                uuid.NewString(),
+		AppointmentTypeId: appointmentType.Id,
+		CreatedAt:         now.UTC(),
+		StartsAt:          start.UTC(),
+		DurationMinutes:   appointmentType.DurationMinutes,
+		GuestName:         input.GuestName,
+		GuestEmail:        input.GuestEmail,
+	}
+	s.appointments = append(s.appointments, appointment)
+	return appointment, nil
 }
 
 func validateAppointmentTypeInput(input gen.AppointmentTypeInput, workingHours config.WorkingHours) error {
