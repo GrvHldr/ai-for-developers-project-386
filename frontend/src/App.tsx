@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/app-layout";
 import { AdminPage } from "@/pages/admin-page";
 import { AppointmentTypesPage } from "@/pages/appointment-types-page";
 import { BookingPage } from "@/pages/booking-page";
+import { ConfirmationPrototype } from "@/pages/confirmation-prototype";
 import { DayPickerPage } from "@/pages/day-picker-page";
 import { HomePage } from "@/pages/home-page";
 
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="types" element={<AppointmentTypesPage />} />
         <Route path="dates" element={<DayPickerPage />} />
         <Route path="book" element={<BookingPage />} />
+        <Route path="prototype/confirmation" element={<ConfirmationPrototype />} />
         <Route path="admin" element={<AdminPage />} />
       </Route>
     </Routes>
