@@ -11,6 +11,7 @@ import {
   bookingWindow,
   findSlot,
   formatDay,
+  formatSlotEnd,
   formatSlotTime,
   fromUrlDate,
   sameDay,
@@ -100,7 +101,10 @@ export function VariantA({
                     disabled={!isFree}
                     onClick={() => isFree && pickSlot(tile.id)}
                   >
-                    <span>{formatSlotTime(tile.startsAt)}</span>
+                    <span>
+                      {formatSlotTime(tile.startsAt)} –{" "}
+                      {formatSlotEnd(tile.startsAt, tile.durationMinutes)}
+                    </span>
                     <span className={isFree ? "text-xs" : "text-xs line-through opacity-60"}>
                       {isFree ? "Свободен" : "Занят"}
                     </span>
@@ -113,7 +117,8 @@ export function VariantA({
               className="w-full"
               title={`/book?appointmentTypeId&date=${date && toUrlDate(date)}&slotId=${slot.id}`}
             >
-              Продолжить: {formatSlotTime(slot.startsAt)}
+              Продолжить: {formatSlotTime(slot.startsAt)} –{" "}
+              {formatSlotEnd(slot.startsAt, slot.durationMinutes)}
             </Button>
           )}
         </div>
