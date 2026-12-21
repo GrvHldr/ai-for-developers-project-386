@@ -50,6 +50,16 @@ export function fromUrlDate(value: string | null): Date | undefined {
   return date;
 }
 
+/** Extracts the canonical startsAt part from a derived slot id, if present. */
+export function slotStartsAtFromId(slotId: string): string | undefined {
+  const slash = slotId.indexOf("/");
+  if (slash === -1) {
+    return undefined;
+  }
+  const raw = slotId.slice(slash + 1);
+  return Number.isNaN(new Date(raw).getTime()) ? undefined : raw;
+}
+
 export function formatDay(date: Date): string {
   return date.toLocaleDateString("ru-RU", {
     weekday: "long",

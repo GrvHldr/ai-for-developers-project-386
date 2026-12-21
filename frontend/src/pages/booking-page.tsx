@@ -15,6 +15,7 @@ import {
   formatSlotTime,
   fromUrlDate,
   isWithinWindow,
+  slotStartsAtFromId,
 } from "@/lib/booking-dates";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,16 +26,6 @@ function nameError(value: string): string | undefined {
 
 function emailError(value: string): string | undefined {
   return EMAIL_PATTERN.test(value.trim()) ? undefined : "Введите email в формате name@example.com.";
-}
-
-/** Extracts the canonical startsAt part from a derived slot id, if present. */
-function slotStartsAtFromId(slotId: string): string | undefined {
-  const slash = slotId.indexOf("/");
-  if (slash === -1) {
-    return undefined;
-  }
-  const raw = slotId.slice(slash + 1);
-  return Number.isNaN(new Date(raw).getTime()) ? undefined : raw;
 }
 
 // Booking form: the guest confirms the chosen type, day and slot, enters
