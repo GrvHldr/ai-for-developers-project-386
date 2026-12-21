@@ -5,14 +5,8 @@ import { listAppointments, listAppointmentTypes } from "@/api/gen";
 import type { Appointment, AppointmentType } from "@/api/gen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  formatDay,
-  formatSlotEnd,
-  formatSlotTime,
-  fromUrlDate,
-  slotStartsAtFromId,
-  timezoneLabel,
-} from "@/lib/booking-dates";
+import { formatDay, formatSlotEnd, formatSlotTime, timezoneLabel } from "@/lib/booking-dates";
+import { resolveBookingTriplet } from "@/lib/booking-triplet";
 
 interface ConfirmationLocationState {
   appointment?: Appointment;
@@ -44,24 +38,13 @@ function Line({ label, value }: { label: string; value: string }) {
 // URL triplet via the appointments list when the router state is not present.
 export function ConfirmationPage() {
   const [searchParams] = useSearchParams();
-  const appointmentTypeId = searchParams.get("appointmentTypeId");
-  const dateParam = searchParams.get("date");
-  const slotId = searchParams.get("slotId");
-  const date = fromUrlDate(dateParam);
-  const startsAt = slotId ? slotStartsAtFromId(slotId) : undefined;
-  const slotMatchesType = Boolean(
-    slotId && appointmentTypeId && slotId.startsWith(`${appointmentTypeId}/`),
-  );
+  const resolution = resolveBookingTriplet(searchParams, "confirmation");
 
-  if (!appointmentTypeId) {
-    return <Navigate to="/types" replace />;
+  if (resolution.status === "redirect") {
+    return <Navigate to={resolution.to} replace />;
   }
 
-  if (!dateParam || !date || !slotId || !startsAt || !slotMatchesType) {
-    const params = new URLSearchParams({ appointmentTypeId });
-    return <Navigate to={`/dates?${params.toString()}`} replace />;
-  }
-
+  const { appointmentTypeId, dateParam, slotId, startsAt } = resolution.triplet;
   return (
     <ConfirmationScreen
       key={`${appointmentTypeId}|${dateParam}|${slotId}`}
@@ -115,11 +98,8 @@ function ConfirmationScreen({ appointmentTypeId, startsAt }: ConfirmationScreenP
         }
         const foundAppointment = fromState
           ? stateAppointment
-          : ((appointmentsResult?.data ?? []).find(
-              (item) =>
-                item.appointmentTypeId === appointmentTypeId &&
-                !Number.isNaN(new Date(item.startsAt).getTime()) &&
-                new Date(item.startsAt).getTime() === new Date(startsAt).getTime(),
+          : ((appointmentsResult?.data ?? []).find((item) =>
+              isMatchingAppointment(item, appointmentTypeId, startsAt),
             ) ?? null);
         if (!foundAppointment) {
           setNotFound(true);

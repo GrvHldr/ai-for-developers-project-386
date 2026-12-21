@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -8,15 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  bookingWindow,
-  formatDay,
-  formatSlotEnd,
-  formatSlotTime,
-  fromUrlDate,
-  isWithinWindow,
-  slotStartsAtFromId,
-} from "@/lib/booking-dates";
+import { formatDay, formatSlotEnd, formatSlotTime, slotStartsAtFromId } from "@/lib/booking-dates";
+import { resolveBookingTriplet } from "@/lib/booking-triplet";
+import { useBookingWindow } from "@/lib/use-booking-window";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -32,21 +26,14 @@ function emailError(value: string): string | undefined {
 // name and email, and creates an appointment.
 export function BookingPage() {
   const [searchParams] = useSearchParams();
-  const appointmentTypeId = searchParams.get("appointmentTypeId");
-  const dateParam = searchParams.get("date");
-  const slotId = searchParams.get("slotId");
-  const date = fromUrlDate(dateParam);
-  const dateWindow = useMemo(() => bookingWindow(), []);
+  const dateWindow = useBookingWindow();
+  const resolution = resolveBookingTriplet(searchParams, "booking", dateWindow);
 
-  if (!appointmentTypeId) {
-    return <Navigate to="/types" replace />;
+  if (resolution.status === "redirect") {
+    return <Navigate to={resolution.to} replace />;
   }
 
-  if (!dateParam || !date || !isWithinWindow(date, dateWindow) || !slotId) {
-    const params = new URLSearchParams({ appointmentTypeId });
-    return <Navigate to={`/dates?${params.toString()}`} replace />;
-  }
-
+  const { appointmentTypeId, date, dateParam, slotId } = resolution.triplet;
   return (
     <BookingScreen
       key={`${appointmentTypeId}|${dateParam}|${slotId}`}
@@ -177,7 +164,7 @@ function BookingScreen({ appointmentTypeId, date, dateParam, slotId }: BookingSc
         },
       });
       if (error) {
-        if ((error as { code?: string }).code === "slotUnavailable") {
+        if (error.code === "slotUnavailable") {
           setUnavailable(true);
           setGuestName("");
           setGuestEmail("");

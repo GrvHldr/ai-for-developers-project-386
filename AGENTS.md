@@ -49,9 +49,11 @@ type; a slot that would end after `OWNER_WORK_END` is not offered to
 guests, so the last offered slot ends at or before `OWNER_WORK_END`;
 an appointment is created
 automatically when a guest books a slot and inherits its duration from
-the type; past days are unselectable and only future free slots are
-listed; dates and slots are shown in the guest's browser timezone; the
-owner is a single identity set via configuration, not a user account.
+the type; past days are unselectable, future days inside the booking
+window list all tiles with `free`/`taken` statuses (only free slots can be
+booked), and days without free slots stay visible but unselectable; dates
+and slots are shown in the guest's browser timezone; the owner is a single
+identity set via configuration, not a user account.
 
 ## Frontend notes
 

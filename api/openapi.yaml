@@ -49,7 +49,11 @@ paths:
   /appointments:
     get:
       operationId: listAppointments
-      description: List upcoming booked appointments. Owner-only operation.
+      description: |-
+        List all booked appointments, including those that have already started.
+
+        Used by the owner's appointment list and by the guest confirmation screen
+        to recover the created appointment from the URL triplet after a reload.
       parameters: []
       responses:
         '200':

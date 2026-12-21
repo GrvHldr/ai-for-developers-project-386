@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, RouterProvider, createMemoryRouter, useLocation } from "react-router-dom";
 
 import { createBooking, listAppointmentTypes, listAvailableDates, listSlots } from "@/api/gen";
 import type { Appointment, AppointmentType, Slot } from "@/api/gen";
@@ -79,6 +79,25 @@ function renderAppAt(path: string) {
       <LocationObserver />
     </MemoryRouter>,
   );
+}
+
+function renderAppWithHistory(entries: string[]) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: "*",
+        element: (
+          <>
+            <App />
+            <LocationObserver />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: entries, initialIndex: entries.length - 1 },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
 }
 
 function currentLocation() {
@@ -346,5 +365,44 @@ describe("Booking form (/book)", () => {
     });
     expect(currentLocation().params.get("appointmentTypeId")).toBe("type-1");
     expect(currentLocation().params.get("date")).toBe("2026-12-23");
+  });
+
+  it("returns to the day screen with type and day preserved on browser back", async () => {
+    vi.mocked(listAvailableDates).mockResolvedValue({
+      data: ["2026-12-21", "2026-12-23"],
+      error: undefined,
+    });
+    listSlotsMock.mockImplementation(({ path }) => {
+      if (path.date === "2026-12-23") {
+        return Promise.resolve({ data: [slot(selectedStart)], error: undefined });
+      }
+      return Promise.resolve({ data: [], error: undefined });
+    });
+    const dayScreenPath = `${datesPath}&slotId=${selectedSlotIdEncoded}`;
+
+    const router = renderAppWithHistory([dayScreenPath, bookingPath]);
+    expect(await screen.findByRole("heading", { name: "Данные гостя" })).toBeInTheDocument();
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    await waitFor(() => {
+      expect(currentLocation().pathname).toBe("/dates");
+    });
+    expect(currentLocation().params.get("appointmentTypeId")).toBe("type-1");
+    expect(currentLocation().params.get("date")).toBe("2026-12-23");
+    expect(
+      await screen.findByRole("heading", { name: "Выберите день и время" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Консультация · 30 мин/)).toBeInTheDocument();
+    expect(screen.getByText(/23 декабря/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /10:00 – 10:30.*Свободен/ }),
+    ).toBeInTheDocument();
+    expect(listSlotsMock).toHaveBeenCalledWith({
+      path: { date: "2026-12-23" },
+      query: { appointmentTypeId: "type-1" },
+    });
   });
 });

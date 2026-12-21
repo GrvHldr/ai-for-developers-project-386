@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
@@ -361,6 +361,33 @@ describe("Day screen (/dates)", () => {
         to: "2027-01-03",
         appointmentTypeId: "type-2",
       },
+    });
+  });
+
+  it("refreshes the booking window when the local day changes while the page stays open", async () => {
+    renderAppAt("/dates?appointmentTypeId=type-1");
+    await screen.findByText("Статус слотов");
+    expect(listAvailableDatesMock).toHaveBeenCalledWith({
+      query: {
+        from: "2026-12-21",
+        to: "2027-01-03",
+        appointmentTypeId: "type-1",
+      },
+    });
+
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await waitFor(() => {
+      expect(listAvailableDatesMock).toHaveBeenLastCalledWith({
+        query: {
+          from: "2026-12-22",
+          to: "2027-01-04",
+          appointmentTypeId: "type-1",
+        },
+      });
     });
   });
 
