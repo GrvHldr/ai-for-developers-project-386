@@ -6,6 +6,7 @@ import { AppointmentTypesPage } from "@/pages/appointment-types-page";
 import { BookingPage } from "@/pages/booking-page";
 import { BookingFormPrototype } from "@/pages/booking-form-prototype";
 import { DayPickerPage } from "@/pages/day-picker-page";
+import { DayScreenPrototype } from "@/pages/day-screen-prototype";
 import { HomePage } from "@/pages/home-page";
 
 // Application routes: "/" is the static landing page, the booking flow
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="dates" element={<DayPickerPage />} />
         <Route path="book" element={<BookingPage />} />
         <Route path="prototype/booking-form" element={<BookingFormPrototype />} />
+        <Route path="prototype/day-screen" element={<DayScreenPrototype />} />
         <Route path="admin" element={<AdminPage />} />
       </Route>
     </Routes>
