@@ -62,8 +62,9 @@ type Store interface {
 	ListSlots(ctx context.Context, date openapi_types.Date, appointmentTypeId string) ([]gen.Slot, error)
 	// ListAvailableDates returns dates in the range with at least one free slot.
 	ListAvailableDates(ctx context.Context, from, to openapi_types.Date, appointmentTypeId string) ([]openapi_types.Date, error)
-	// ListAppointments returns booked appointments.
-	ListAppointments(ctx context.Context) ([]gen.Appointment, error)
+	// ListAppointments returns booked appointments, optionally only those that
+	// start strictly after the current store time.
+	ListAppointments(ctx context.Context, upcomingOnly bool) ([]gen.Appointment, error)
 	// CreateAppointmentType stores a new appointment type.
 	CreateAppointmentType(ctx context.Context, input gen.AppointmentTypeInput) (gen.AppointmentType, error)
 	// CreateBooking reserves a slot and records the resulting appointment.
@@ -267,13 +268,26 @@ func decodeSlotID(id string) (string, time.Time, bool) {
 	return appointmentTypeId, start, true
 }
 
-// ListAppointments returns booked appointments.
-func (s *memoryStore) ListAppointments(_ context.Context) ([]gen.Appointment, error) {
+// ListAppointments returns booked appointments. When upcomingOnly is true,
+// only appointments that start strictly after the current store time are
+// returned.
+func (s *memoryStore) ListAppointments(_ context.Context, upcomingOnly bool) ([]gen.Appointment, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	appointments := make([]gen.Appointment, len(s.appointments))
-	copy(appointments, s.appointments)
+	if !upcomingOnly {
+		appointments := make([]gen.Appointment, len(s.appointments))
+		copy(appointments, s.appointments)
+		return appointments, nil
+	}
+
+	now := s.now()
+	appointments := make([]gen.Appointment, 0, len(s.appointments))
+	for _, appointment := range s.appointments {
+		if appointment.StartsAt.After(now) {
+			appointments = append(appointments, appointment)
+		}
+	}
 	return appointments, nil
 }
 
@@ -339,13 +353,14 @@ func (s *memoryStore) CreateBooking(_ context.Context, input gen.BookingInput) (
 	}
 
 	appointment := gen.Appointment{
-		Id:                uuid.NewString(),
-		AppointmentTypeId: appointmentType.Id,
-		CreatedAt:         now.UTC(),
-		StartsAt:          start.UTC(),
-		DurationMinutes:   appointmentType.DurationMinutes,
-		GuestName:         input.GuestName,
-		GuestEmail:        input.GuestEmail,
+		Id:                  uuid.NewString(),
+		AppointmentTypeId:   appointmentType.Id,
+		AppointmentTypeName: appointmentType.Name,
+		CreatedAt:           now.UTC(),
+		StartsAt:            start.UTC(),
+		DurationMinutes:     appointmentType.DurationMinutes,
+		GuestName:           input.GuestName,
+		GuestEmail:          input.GuestEmail,
 	}
 	s.appointments = append(s.appointments, appointment)
 	return appointment, nil

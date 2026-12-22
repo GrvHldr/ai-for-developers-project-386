@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 
 import { listAppointments, listAppointmentTypes, listSlots } from "@/api/gen";
 import type { Appointment, AppointmentType } from "@/api/gen";
+import { appointmentFixture } from "@/test/fixtures";
 
 import App from "@/App";
 
@@ -34,16 +35,11 @@ const consultation: AppointmentType = {
 };
 
 function appointment(overrides: Partial<Appointment> = {}): Appointment {
-  return {
-    id: "appointment-1",
-    appointmentTypeId: "type-1",
+  return appointmentFixture({
     createdAt: NOW.toISOString(),
     startsAt: selectedStartsAt,
-    durationMinutes: 30,
-    guestName: "Иван Петров",
-    guestEmail: "ivan@example.com",
     ...overrides,
-  };
+  });
 }
 
 function LocationObserver() {

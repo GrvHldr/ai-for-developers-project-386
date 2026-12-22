@@ -3,9 +3,11 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
 // Navigation links shared between all pages. "Запись" leads to the first
-// step of the booking flow; the landing page lives behind the logo link.
+// step of the booking flow; "Встречи" shows the owner's upcoming
+// appointments; the landing page lives behind the logo link.
 const links = [
   { to: "/types", label: "Запись" },
+  { to: "/appointments", label: "Встречи" },
   { to: "/admin/types", label: "Админка" },
 ];
 
