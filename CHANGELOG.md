@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/GrvHldr/ai-for-developers-project-386/compare/v1.0.0...v1.1.0) (2026-12-22)
+
+
+### Features
+
+* add upcoming appointments page ([#32](https://github.com/GrvHldr/ai-for-developers-project-386/issues/32)) ([da76446](https://github.com/GrvHldr/ai-for-developers-project-386/commit/da76446f99d3f89777c17e78d31760bfbc4d78af))
+* страница предстоящих встреч ([#32](https://github.com/GrvHldr/ai-for-developers-project-386/issues/32)) ([2c884b3](https://github.com/GrvHldr/ai-for-developers-project-386/commit/2c884b33e1612529d020d3369f68a043ffff9ea0))
+
 ## 1.0.0 (2026-12-22)
 
 
