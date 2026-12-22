@@ -888,6 +888,90 @@ func TestCreateBookingCreatesAppointmentAndMarksTileTaken(t *testing.T) {
 	}
 }
 
+func TestAppointmentIncludesTypeNameInCreateBookingAndList(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Консультация",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	date := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+	slots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, appointmentType.Id))
+
+	rec := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(slots[0].Id))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+	created := decodeJSON[gen.Appointment](t, rec)
+	if created.AppointmentTypeName != "Консультация" {
+		t.Errorf("expected appointmentTypeName %q, got %q", "Консультация", created.AppointmentTypeName)
+	}
+
+	listRec := doRequest(t, router, http.MethodGet, "/api/appointments", nil)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list appointments: expected status %d, got %d", http.StatusOK, listRec.Code)
+	}
+	listed := decodeJSON[[]gen.Appointment](t, listRec)
+	if len(listed) != 1 || listed[0].AppointmentTypeName != "Консультация" {
+		t.Fatalf("expected listed appointment with type name, got %+v", listed)
+	}
+}
+
+func TestListAppointmentsFiltersUpcomingByServerClock(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+	appointmentType := createAppointmentType(t, router, gen.AppointmentTypeInput{
+		Name:            "Consultation",
+		Description:     "Thirty minute call",
+		DurationMinutes: 30,
+	})
+	date := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+	slots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, appointmentType.Id))
+	for _, slot := range []gen.Slot{slots[0], slots[2]} {
+		rec := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(slot.Id))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("book %s: expected status %d, got %d: %s", slot.Id, http.StatusOK, rec.Code, rec.Body.String())
+		}
+	}
+
+	list := func(path string) []gen.Appointment {
+		t.Helper()
+		rec := doRequest(t, router, http.MethodGet, path, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: expected status %d, got %d: %s", path, http.StatusOK, rec.Code, rec.Body.String())
+		}
+		return decodeJSON[[]gen.Appointment](t, rec)
+	}
+
+	if got := list("/api/appointments"); len(got) != 2 {
+		t.Fatalf("expected all appointments without query, got %d", len(got))
+	}
+	if got := list("/api/appointments?upcoming=false"); len(got) != 2 {
+		t.Fatalf("expected all appointments with upcoming=false, got %d", len(got))
+	}
+
+	// At 09:00 the 09:00 appointment has just started and is no longer
+	// upcoming, while the 10:00 one is still strictly in the future.
+	now = time.Date(2026, time.December, 23, 9, 0, 0, 0, time.Local)
+	upcoming := list("/api/appointments?upcoming=true")
+	if len(upcoming) != 1 {
+		t.Fatalf("expected 1 upcoming appointment, got %d: %+v", len(upcoming), upcoming)
+	}
+	if !upcoming[0].StartsAt.Equal(slots[2].StartsAt) {
+		t.Errorf("expected upcoming appointment at %s, got %s", slots[2].StartsAt, upcoming[0].StartsAt)
+	}
+	if got := list("/api/appointments"); len(got) != 2 {
+		t.Fatalf("expected all appointments after time passed, got %d", len(got))
+	}
+
+	// At 10:00 the last appointment starts exactly now and must be excluded.
+	now = time.Date(2026, time.December, 23, 10, 0, 0, 0, time.Local)
+	if got := list("/api/appointments?upcoming=true"); len(got) != 0 {
+		t.Fatalf("expected no upcoming appointments at exact start time, got %+v", got)
+	}
+}
+
 func TestCreateBookingRejectsRebookingWithSlotUnavailable(t *testing.T) {
 	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
 	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })

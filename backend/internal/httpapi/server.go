@@ -68,9 +68,14 @@ func (s *Server) ListAvailableDates(
 	writeJSON(w, http.StatusOK, dates)
 }
 
-// ListAppointments returns booked appointments.
-func (s *Server) ListAppointments(w http.ResponseWriter, r *http.Request) {
-	appointments, err := s.store.ListAppointments(r.Context())
+// ListAppointments returns booked appointments, optionally only upcoming ones.
+func (s *Server) ListAppointments(
+	w http.ResponseWriter,
+	r *http.Request,
+	params gen.ListAppointmentsParams,
+) {
+	upcomingOnly := params.Upcoming != nil && *params.Upcoming
+	appointments, err := s.store.ListAppointments(r.Context(), upcomingOnly)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

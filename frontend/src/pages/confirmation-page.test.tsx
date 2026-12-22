@@ -37,6 +37,7 @@ function appointment(overrides: Partial<Appointment> = {}): Appointment {
   return {
     id: "appointment-1",
     appointmentTypeId: "type-1",
+    appointmentTypeName: "Консультация",
     createdAt: NOW.toISOString(),
     startsAt: selectedStartsAt,
     durationMinutes: 30,

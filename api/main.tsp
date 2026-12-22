@@ -83,6 +83,9 @@ model Appointment {
   /** Identifier of the booked appointment type. */
   appointmentTypeId: string;
 
+  /** Human-readable name of the booked appointment type. */
+  appointmentTypeName: string;
+
   /** When the booking was created. */
   createdAt: utcDateTime;
 
@@ -213,11 +216,15 @@ op createBooking(@body input: BookingInput):
     };
 
 /**
- * List all booked appointments, including those that have already started.
+ * List booked appointments, including those that have already started.
  *
- * Used by the owner's appointment list and by the guest confirmation screen
+ * When `upcoming` is true, only appointments whose `startsAt` is strictly
+ * later than the server's current time are returned; when it is omitted or
+ * false, all appointments are returned.
+ *
+ * Used by the owner's appointments pages and by the guest confirmation screen
  * to recover the created appointment from the URL triplet after a reload.
  */
 @route("/appointments")
 @get
-op listAppointments(): Appointment[];
+op listAppointments(@query upcoming?: boolean): Appointment[];

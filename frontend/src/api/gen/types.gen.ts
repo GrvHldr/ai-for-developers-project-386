@@ -17,6 +17,10 @@ export type Appointment = {
      */
     appointmentTypeId: string;
     /**
+     * Human-readable name of the booked appointment type.
+     */
+    appointmentTypeName: string;
+    /**
      * When the booking was created.
      */
     createdAt: string;
@@ -199,7 +203,9 @@ export type CreateAppointmentTypeResponse = CreateAppointmentTypeResponses[keyof
 export type ListAppointmentsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        upcoming?: boolean;
+    };
     url: '/appointments';
 };
 
