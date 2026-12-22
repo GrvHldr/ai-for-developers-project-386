@@ -8,5 +8,6 @@ backend/bin
 api
 docs
 .env
+**/.env*
 *.log
 .DS_Store

@@ -6,6 +6,7 @@ package web
 import (
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 )
 
@@ -14,14 +15,16 @@ import (
 func Handler(dir string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
 		// The leading slash keeps Clean rooted, so ".." segments
 		// can never escape dir.
-		name := filepath.Clean("/" + r.URL.Path)
-		if info, err := os.Stat(filepath.Join(dir, name)); err == nil && !info.IsDir() {
-			http.ServeFile(w, r, filepath.Join(dir, name))
+		name := path.Clean("/" + r.URL.Path)
+		full := filepath.Join(dir, name)
+		if info, err := os.Stat(full); err == nil && !info.IsDir() {
+			http.ServeFile(w, r, full)
 			return
 		}
 		http.ServeFile(w, r, filepath.Join(dir, "index.html"))

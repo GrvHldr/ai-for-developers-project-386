@@ -34,19 +34,55 @@ func writeSite(t *testing.T) string {
 func TestHandlerServesSite(t *testing.T) {
 	dir := writeSite(t)
 	handler := web.Handler(dir)
+	index := "<!doctype html><title>calendar</title>"
 
 	cases := []struct {
-		name           string
-		method         string
-		path           string
-		wantStatus     int
-		wantBodySubstr string
+		name            string
+		method          string
+		path            string
+		wantStatus      int
+		wantBody        string
+		wantContentType string
 	}{
-		{name: "root", method: http.MethodGet, path: "/", wantStatus: http.StatusOK, wantBodySubstr: "calendar"},
-		{name: "spa route falls back to index", method: http.MethodGet, path: "/book", wantStatus: http.StatusOK, wantBodySubstr: "calendar"},
-		{name: "nested spa route falls back to index", method: http.MethodGet, path: "/admin/types", wantStatus: http.StatusOK, wantBodySubstr: "calendar"},
-		{name: "existing asset", method: http.MethodGet, path: "/assets/app.js", wantStatus: http.StatusOK, wantBodySubstr: "console.log"},
-		{name: "head request", method: http.MethodHead, path: "/book", wantStatus: http.StatusOK},
+		{
+			name:            "root",
+			method:          http.MethodGet,
+			path:            "/",
+			wantStatus:      http.StatusOK,
+			wantBody:        index,
+			wantContentType: "text/html",
+		},
+		{
+			name:            "spa route falls back to index",
+			method:          http.MethodGet,
+			path:            "/book",
+			wantStatus:      http.StatusOK,
+			wantBody:        index,
+			wantContentType: "text/html",
+		},
+		{
+			name:            "nested spa route falls back to index",
+			method:          http.MethodGet,
+			path:            "/admin/types",
+			wantStatus:      http.StatusOK,
+			wantBody:        index,
+			wantContentType: "text/html",
+		},
+		{
+			name:            "existing asset",
+			method:          http.MethodGet,
+			path:            "/assets/app.js",
+			wantStatus:      http.StatusOK,
+			wantBody:        "console.log('ok')",
+			wantContentType: "text/javascript",
+		},
+		{
+			name:            "head request serves no body",
+			method:          http.MethodHead,
+			path:            "/book",
+			wantStatus:      http.StatusOK,
+			wantContentType: "text/html",
+		},
 	}
 
 	for _, tc := range cases {
@@ -57,8 +93,11 @@ func TestHandlerServesSite(t *testing.T) {
 			if rec.Code != tc.wantStatus {
 				t.Errorf("expected status %d, got %d", tc.wantStatus, rec.Code)
 			}
-			if body := rec.Body.String(); !strings.Contains(body, tc.wantBodySubstr) {
-				t.Errorf("expected body to contain %q, got %q", tc.wantBodySubstr, body)
+			if body := rec.Body.String(); body != tc.wantBody {
+				t.Errorf("expected body %q, got %q", tc.wantBody, body)
+			}
+			if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, tc.wantContentType) {
+				t.Errorf("expected content type to contain %q, got %q", tc.wantContentType, ct)
 			}
 		})
 	}
@@ -72,6 +111,9 @@ func TestHandlerRejectsNonGET(t *testing.T) {
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("expected status %d, got %d", http.StatusMethodNotAllowed, rec.Code)
+	}
+	if allow := rec.Header().Get("Allow"); allow != "GET, HEAD" {
+		t.Errorf("expected Allow %q, got %q", "GET, HEAD", allow)
 	}
 }
 
