@@ -2,7 +2,7 @@
 # Run `make help` to list available targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev dev-backend dev-frontend generate generate-api generate-backend generate-frontend lint lint-backend lint-go-mod-tidy lint-frontend lint-typecheck test test-backend test-frontend check check-commits verify-generated secrets govulncheck osv build
+.PHONY: help install dev dev-backend dev-frontend generate generate-api generate-backend generate-frontend lint lint-backend lint-go-mod-tidy lint-frontend lint-typecheck test test-backend test-frontend check check-commits verify-generated secrets govulncheck osv build docker-build
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -88,3 +88,6 @@ jactionlint: ## Lint GitHub Actions workflows
 build: ## Build production artifacts
 	cd backend && go build -o bin/server ./cmd/server
 	cd frontend && npm run build
+
+docker-build: ## Build the production Docker image tagged with the app version
+	docker build -t call-booking-calendar:$$(cat version.txt) .

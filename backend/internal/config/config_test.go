@@ -13,6 +13,7 @@ func clearEnv(t *testing.T) {
 	t.Setenv("OWNER_NAME", "")
 	t.Setenv("OWNER_WORK_START", "")
 	t.Setenv("OWNER_WORK_END", "")
+	t.Setenv("WEB_DIR", "")
 }
 
 func TestLoadDefaults(t *testing.T) {
@@ -36,6 +37,9 @@ func TestLoadDefaults(t *testing.T) {
 	if hours.Duration() != 9*time.Hour {
 		t.Errorf("expected 9h working day, got %v", hours.Duration())
 	}
+	if cfg.WebDir != "" {
+		t.Errorf("expected empty WebDir by default, got %q", cfg.WebDir)
+	}
 }
 
 func TestLoadReadsEnvironment(t *testing.T) {
@@ -43,10 +47,11 @@ func TestLoadReadsEnvironment(t *testing.T) {
 	t.Setenv("OWNER_NAME", "Ada")
 	t.Setenv("OWNER_WORK_START", "10:30")
 	t.Setenv("OWNER_WORK_END", "12:45")
+	t.Setenv("WEB_DIR", "/app/web")
 
 	cfg := config.Load()
 
-	if cfg.Port != "9090" || cfg.OwnerName != "Ada" {
+	if cfg.Port != "9090" || cfg.OwnerName != "Ada" || cfg.WebDir != "/app/web" {
 		t.Errorf("unexpected config values: %+v", cfg)
 	}
 	hours, err := cfg.WorkingHours()

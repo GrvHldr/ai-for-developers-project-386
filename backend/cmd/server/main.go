@@ -18,6 +18,7 @@ import (
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/httpapi"
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/httpapi/gen"
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/store"
+	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/web"
 )
 
 func main() {
@@ -40,6 +41,11 @@ func run() error {
 	router.Route("/api", func(sub chi.Router) {
 		gen.HandlerFromMux(api, sub)
 	})
+	// The catch-all serves the built frontend when WEB_DIR is set;
+	// API paths keep priority over it.
+	if cfg.WebDir != "" {
+		router.Handle("/*", web.Handler(cfg.WebDir))
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
