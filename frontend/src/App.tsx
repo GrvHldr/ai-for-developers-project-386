@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "@/components/app-layout";
 import { AdminPage } from "@/pages/admin-page";
+import { AppointmentsPrototypePage } from "@/pages/appointments-prototype-page";
 import { AppointmentTypesAdminPage } from "@/pages/appointment-types-admin-page";
 import { AppointmentTypesPage } from "@/pages/appointment-types-page";
 import { BookingPage } from "@/pages/booking-page";
@@ -22,6 +23,8 @@ export default function App() {
         <Route path="confirmation" element={<ConfirmationPage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="admin/types" element={<AppointmentTypesAdminPage />} />
+        {/* Throwaway prototype route; see appointments-prototype-page.tsx. */}
+        <Route path="prototype/appointments" element={<AppointmentsPrototypePage />} />
       </Route>
     </Routes>
   );
