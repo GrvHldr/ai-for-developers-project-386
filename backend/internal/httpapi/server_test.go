@@ -969,6 +969,87 @@ func TestCreateBookingRejectsOverlapAndAllowsTouchingAcrossTypes(t *testing.T) {
 	}
 }
 
+func TestCreateBookingRejectsPartialOverlapBetweenDifferentDurations(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
+	date := time.Date(2026, time.December, 23, 0, 0, 0, 0, time.Local)
+
+	setup := func(t *testing.T) (http.Handler, gen.AppointmentType, gen.AppointmentType) {
+		t.Helper()
+		router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
+		sixty := createAppointmentType(t, router, gen.AppointmentTypeInput{
+			Name:            "Sixty",
+			Description:     "Sixty minute call",
+			DurationMinutes: 60,
+		})
+		thirty := createAppointmentType(t, router, gen.AppointmentTypeInput{
+			Name:            "Thirty",
+			Description:     "Thirty minute call",
+			DurationMinutes: 30,
+		})
+		return router, sixty, thirty
+	}
+
+	t.Run("sixty minute appointment blocks thirty minute slot at 10:30", func(t *testing.T) {
+		router, sixty, thirty := setup(t)
+		sixtySlots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, sixty.Id))
+		// 10:00-11:00.
+		booked := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(sixtySlots[1].Id))
+		if booked.Code != http.StatusOK {
+			t.Fatalf("booking 60-minute slot: expected status %d, got %d: %s", http.StatusOK, booked.Code, booked.Body.String())
+		}
+
+		thirtySlots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, thirty.Id))
+		// 09:30-10:00 touches the start, 10:30-11:00 overlaps 10:00-11:00, 11:00-11:30 touches the end.
+		if thirtySlots[1].Status != gen.Free {
+			t.Errorf("expected slot before booking to stay free, got %q", thirtySlots[1].Status)
+		}
+		if thirtySlots[3].Status != gen.Taken {
+			t.Errorf("expected 10:30-11:00 slot to be taken, got %q", thirtySlots[3].Status)
+		}
+		if thirtySlots[4].Status != gen.Free {
+			t.Errorf("expected slot after booking to stay free, got %q", thirtySlots[4].Status)
+		}
+
+		conflict := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(thirtySlots[3].Id))
+		if conflict.Code != http.StatusConflict {
+			t.Fatalf("booking overlapping 30-minute slot: expected status %d, got %d: %s", http.StatusConflict, conflict.Code, conflict.Body.String())
+		}
+		if body := decodeJSON[gen.SlotUnavailableError](t, conflict); body.Code != gen.SlotUnavailable {
+			t.Errorf("expected code %q, got %q", gen.SlotUnavailable, body.Code)
+		}
+	})
+
+	t.Run("thirty minute appointment at 10:30 blocks sixty minute slot at 10:00", func(t *testing.T) {
+		router, sixty, thirty := setup(t)
+		thirtySlots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, thirty.Id))
+		// 10:30-11:00.
+		booked := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(thirtySlots[3].Id))
+		if booked.Code != http.StatusOK {
+			t.Fatalf("booking 30-minute slot: expected status %d, got %d: %s", http.StatusOK, booked.Code, booked.Body.String())
+		}
+
+		sixtySlots := decodeJSON[[]gen.Slot](t, listSlotsForDate(t, router, date, sixty.Id))
+		// 10:00-11:00 overlaps 10:30-11:00; 09:00-10:00 touches the start and 11:00-12:00 touches the end.
+		if sixtySlots[0].Status != gen.Free {
+			t.Errorf("expected slot before booking to stay free, got %q", sixtySlots[0].Status)
+		}
+		if sixtySlots[1].Status != gen.Taken {
+			t.Errorf("expected 10:00-11:00 slot to be taken, got %q", sixtySlots[1].Status)
+		}
+		if sixtySlots[2].Status != gen.Free {
+			t.Errorf("expected slot after booking to stay free, got %q", sixtySlots[2].Status)
+		}
+
+		conflict := doRequest(t, router, http.MethodPost, "/api/bookings", bookingInput(sixtySlots[1].Id))
+		if conflict.Code != http.StatusConflict {
+			t.Fatalf("booking overlapping 60-minute slot: expected status %d, got %d: %s", http.StatusConflict, conflict.Code, conflict.Body.String())
+		}
+		if body := decodeJSON[gen.SlotUnavailableError](t, conflict); body.Code != gen.SlotUnavailable {
+			t.Errorf("expected code %q, got %q", gen.SlotUnavailable, body.Code)
+		}
+	})
+}
+
 func TestCreateBookingConcurrentSameSlotHasOneWinner(t *testing.T) {
 	now := time.Date(2026, time.December, 21, 10, 0, 0, 0, time.Local)
 	router := newClockedRouter(t, nineToSix(), func() time.Time { return now })
