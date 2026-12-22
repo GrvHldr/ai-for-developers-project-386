@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatDay, formatSlotEnd, formatSlotTime, slotStartsAtFromId } from "@/lib/booking-dates";
+import { formatDay, formatSlotInterval, slotStartsAtFromId } from "@/lib/booking-dates";
 import { resolveBookingTriplet } from "@/lib/booking-triplet";
 import { useBookingWindow } from "@/lib/use-booking-window";
 
@@ -219,10 +219,7 @@ function BookingScreen({ appointmentTypeId, date, dateParam, slotId }: BookingSc
               <div className="space-y-1">
                 <p className="font-medium">{formatDay(date)}</p>
                 {summaryStartsAt && (
-                  <p>
-                    {formatSlotTime(summaryStartsAt)}–
-                    {formatSlotEnd(summaryStartsAt, appointmentType.durationMinutes)}
-                  </p>
+                  <p>{formatSlotInterval(summaryStartsAt, appointmentType.durationMinutes)}</p>
                 )}
                 <Link
                   to={datesPath}

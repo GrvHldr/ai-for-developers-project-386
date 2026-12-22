@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { listAppointments } from "@/api/gen";
 import type { Appointment } from "@/api/gen";
 import { timezoneLabel } from "@/lib/booking-dates";
+import { appointmentFixture } from "@/test/fixtures";
 
 import App from "./App";
 
@@ -31,17 +32,11 @@ vi.mock("@/api/gen", () => ({
 const listAppointmentsMock = vi.mocked(listAppointments);
 
 function appointment(overrides: Partial<Appointment> = {}): Appointment {
-  return {
-    id: "appointment-1",
-    appointmentTypeId: "type-1",
-    appointmentTypeName: "Консультация",
+  return appointmentFixture({
     createdAt: new Date(2026, 11, 20, 12, 0, 0).toISOString(),
     startsAt: new Date(2026, 11, 22, 17, 0, 0).toISOString(),
-    durationMinutes: 30,
-    guestName: "Иван Петров",
-    guestEmail: "ivan@example.com",
     ...overrides,
-  };
+  });
 }
 
 function renderAppAt(path: string) {

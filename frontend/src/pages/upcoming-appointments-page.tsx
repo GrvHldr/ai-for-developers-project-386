@@ -2,24 +2,9 @@ import { useEffect, useState } from "react";
 
 import { listAppointments } from "@/api/gen";
 import type { Appointment } from "@/api/gen";
-import { formatSlotEnd, formatSlotTime, timezoneLabel } from "@/lib/booking-dates";
+import { formatShortDay, formatSlotInterval, timezoneLabel } from "@/lib/booking-dates";
 
 const REFETCH_INTERVAL_MS = 30_000;
-
-function shortDayLabel(date: Date): string {
-  return date.toLocaleDateString("ru-RU", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
-
-function formatInterval(appointment: Appointment): string {
-  return `${formatSlotTime(appointment.startsAt)}–${formatSlotEnd(
-    appointment.startsAt,
-    appointment.durationMinutes,
-  )}`;
-}
 
 function sortByStart(appointments: Appointment[]): Appointment[] {
   return [...appointments].sort(
@@ -41,36 +26,48 @@ export function UpcomingAppointmentsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    async function load(initial: boolean) {
+    async function loadInitial() {
       try {
         const { data, error } = await listAppointments({ query: { upcoming: true } });
         if (cancelled) {
           return;
         }
         if (error) {
-          if (initial) {
-            setLoadError(true);
-            setLoading(false);
-          }
+          setLoadError(true);
+          setLoading(false);
           return;
         }
         setLoadError(false);
         setAppointments(sortByStart(data ?? []));
         setLoading(false);
       } catch {
-        if (!cancelled && initial) {
+        if (!cancelled) {
           setLoadError(true);
           setLoading(false);
         }
       }
     }
 
-    void load(true);
+    async function refresh() {
+      try {
+        const { data, error } = await listAppointments({ query: { upcoming: true } });
+        if (cancelled || error) {
+          return;
+        }
+        setLoadError(false);
+        setAppointments(sortByStart(data ?? []));
+        setLoading(false);
+      } catch {
+        // Background refresh errors keep the last loaded list.
+      }
+    }
+
+    void loadInitial();
     const interval = window.setInterval(() => {
-      void load(false);
+      void refresh();
     }, REFETCH_INTERVAL_MS);
     function handleFocus() {
-      void load(false);
+      void refresh();
     }
     window.addEventListener("focus", handleFocus);
 
@@ -138,9 +135,11 @@ export function UpcomingAppointmentsPage() {
                 {appointments.map((appointment) => (
                   <tr key={appointment.id} className="hover:bg-muted/40">
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="font-medium tabular-nums">{formatInterval(appointment)}</div>
+                      <div className="font-medium tabular-nums">
+                        {formatSlotInterval(appointment.startsAt, appointment.durationMinutes)}
+                      </div>
                       <div className="text-xs text-muted-foreground">
-                        {shortDayLabel(new Date(appointment.startsAt))}
+                        {formatShortDay(new Date(appointment.startsAt))}
                       </div>
                     </td>
                     <td className="px-4 py-3">{appointment.appointmentTypeName}</td>

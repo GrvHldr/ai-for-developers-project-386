@@ -4,6 +4,7 @@ import { MemoryRouter, RouterProvider, createMemoryRouter, useLocation } from "r
 
 import { createBooking, listAppointmentTypes, listAvailableDates, listSlots } from "@/api/gen";
 import type { Appointment, AppointmentType, Slot } from "@/api/gen";
+import { appointmentFixture } from "@/test/fixtures";
 
 import App from "@/App";
 
@@ -50,17 +51,11 @@ function slot(
 }
 
 function appointment(overrides: Partial<Appointment> = {}): Appointment {
-  return {
-    id: "appointment-1",
-    appointmentTypeId: "type-1",
-    appointmentTypeName: "Консультация",
+  return appointmentFixture({
     createdAt: NOW.toISOString(),
     startsAt: selectedStart.toISOString(),
-    durationMinutes: 30,
-    guestName: "Иван Петров",
-    guestEmail: "ivan@example.com",
     ...overrides,
-  };
+  });
 }
 
 function LocationObserver() {

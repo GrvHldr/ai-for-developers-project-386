@@ -68,6 +68,14 @@ export function formatDay(date: Date): string {
   });
 }
 
+export function formatShortDay(date: Date): string {
+  return date.toLocaleDateString("ru-RU", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
 export function formatSlotTime(startsAt: string): string {
   return new Date(startsAt).toLocaleTimeString("ru-RU", {
     hour: "2-digit",
@@ -78,6 +86,11 @@ export function formatSlotTime(startsAt: string): string {
 export function formatSlotEnd(startsAt: string, durationMinutes: number): string {
   const end = new Date(new Date(startsAt).getTime() + durationMinutes * 60_000);
   return end.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+}
+
+/** Compact time interval of an appointment, e.g. "17:00–17:30". */
+export function formatSlotInterval(startsAt: string, durationMinutes: number): string {
+  return `${formatSlotTime(startsAt)}–${formatSlotEnd(startsAt, durationMinutes)}`;
 }
 
 /** Guest browser timezone label shown on the day screen. */
