@@ -17,6 +17,9 @@ type Config struct {
 	OwnerWorkStart string
 	// OwnerWorkEnd is the end of the owner's working day, "HH:MM".
 	OwnerWorkEnd string
+	// WebDir is the directory with the built frontend to serve,
+	// "" to serve the API only.
+	WebDir string
 }
 
 // WorkingHours is the owner's working day as offsets from midnight.
@@ -40,6 +43,7 @@ func Load() Config {
 		OwnerName:      getenv("OWNER_NAME", "Calendar Owner"),
 		OwnerWorkStart: getenv("OWNER_WORK_START", "09:00"),
 		OwnerWorkEnd:   getenv("OWNER_WORK_END", "18:00"),
+		WebDir:         getenv("WEB_DIR", ""),
 	}
 }
 
