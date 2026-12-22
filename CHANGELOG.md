@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/GrvHldr/ai-for-developers-project-386/compare/v1.1.0...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* Docker-образ приложения ([#35](https://github.com/GrvHldr/ai-for-developers-project-386/issues/35)) ([39ec6a6](https://github.com/GrvHldr/ai-for-developers-project-386/commit/39ec6a619efffe034c36b80545bea70f21024af6))
+* package the app in a Docker image ([#35](https://github.com/GrvHldr/ai-for-developers-project-386/issues/35)) ([b205de1](https://github.com/GrvHldr/ai-for-developers-project-386/commit/b205de1bab90a20c1f9b221818281c38cce75d59))
+
 ## [1.1.0](https://github.com/GrvHldr/ai-for-developers-project-386/compare/v1.0.0...v1.1.0) (2026-12-22)
 
 
