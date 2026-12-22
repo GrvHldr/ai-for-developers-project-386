@@ -1,74 +1,287 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
+import { createBooking, listAppointmentTypes, listSlots } from "@/api/gen";
+import type { AppointmentType, Slot } from "@/api/gen";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatDay, formatSlotEnd, formatSlotTime, slotStartsAtFromId } from "@/lib/booking-dates";
+import { resolveBookingTriplet } from "@/lib/booking-triplet";
+import { useBookingWindow } from "@/lib/use-booking-window";
 
-// Booking page: a placeholder for the guest booking form.
-// TODO: receive the selected slot from the day picker and submit
-// the booking through the generated SDK client.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function nameError(value: string): string | undefined {
+  return value.trim().length < 2 ? "Введите имя (минимум 2 символа)." : undefined;
+}
+
+function emailError(value: string): string | undefined {
+  return EMAIL_PATTERN.test(value.trim()) ? undefined : "Введите email в формате name@example.com.";
+}
+
+// Booking form: the guest confirms the chosen type, day and slot, enters
+// name and email, and creates an appointment.
 export function BookingPage() {
+  const [searchParams] = useSearchParams();
+  const dateWindow = useBookingWindow();
+  const resolution = resolveBookingTriplet(searchParams, "booking", dateWindow);
+
+  if (resolution.status === "redirect") {
+    return <Navigate to={resolution.to} replace />;
+  }
+
+  const { appointmentTypeId, date, dateParam, slotId } = resolution.triplet;
+  return (
+    <BookingScreen
+      key={`${appointmentTypeId}|${dateParam}|${slotId}`}
+      appointmentTypeId={appointmentTypeId}
+      date={date}
+      dateParam={dateParam}
+      slotId={slotId}
+    />
+  );
+}
+
+interface BookingScreenProps {
+  appointmentTypeId: string;
+  date: Date;
+  dateParam: string;
+  slotId: string;
+}
+
+function BookingScreen({ appointmentTypeId, date, dateParam, slotId }: BookingScreenProps) {
+  const navigate = useNavigate();
+
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [typeMissing, setTypeMissing] = useState(false);
+  const [appointmentType, setAppointmentType] = useState<AppointmentType | null>(null);
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
+  const [touched, setTouched] = useState<{ name?: boolean; email?: boolean }>({});
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // TODO: send the booking request once the backend implements it.
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-  };
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      listAppointmentTypes(),
+      listSlots({ path: { date: dateParam }, query: { appointmentTypeId } }),
+    ])
+      .then(([typesResult, slotsResult]) => {
+        if (cancelled) {
+          return;
+        }
+        if (typesResult.error) {
+          setLoadError("Не удалось загрузить данные записи");
+          setLoading(false);
+          return;
+        }
+        const foundType =
+          (typesResult.data ?? []).find((type) => type.id === appointmentTypeId) ?? null;
+        if (!foundType) {
+          setTypeMissing(true);
+          setLoading(false);
+          return;
+        }
+        setAppointmentType(foundType);
+        if (slotsResult.error) {
+          setLoadError("Не удалось загрузить слоты");
+          setLoading(false);
+          return;
+        }
+        const foundSlot = (slotsResult.data ?? []).find((item) => item.id === slotId) ?? null;
+        setSlot(foundSlot);
+        if (!foundSlot || foundSlot.status !== "free") {
+          setUnavailable(true);
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadError("Не удалось загрузить данные записи");
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appointmentTypeId, dateParam, slotId]);
 
-  return (
-    <section className="mx-auto max-w-md space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Запись на звонок</h1>
-        <p className="text-sm text-muted-foreground">
-          Оставьте имя и email, чтобы закрепить выбранный слот
-        </p>
-      </div>
+  if (typeMissing) {
+    return <Navigate to="/types" replace />;
+  }
 
+  if (loading) {
+    return <p className="text-sm text-muted-foreground">Загрузка…</p>;
+  }
+
+  if (loadError || !appointmentType) {
+    return (
       <Card>
         <CardHeader>
-          <CardTitle>Ваши данные</CardTitle>
-          <CardDescription>Регистрация не требуется</CardDescription>
+          <CardTitle>{loadError ?? "Не удалось загрузить данные записи"}</CardTitle>
+          <CardDescription>Проверьте, что backend-сервер запущен</CardDescription>
         </CardHeader>
-        <CardContent>
-          <form id="booking-form" className="space-y-4" onSubmit={handleSubmit}>
-            <div className="space-y-2">
-              <Label htmlFor="guest-name">Имя</Label>
-              <Input
-                id="guest-name"
-                value={guestName}
-                onChange={(event) => setGuestName(event.target.value)}
-                placeholder="Как к вам обращаться"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="guest-email">Email</Label>
-              <Input
-                id="guest-email"
-                type="email"
-                value={guestEmail}
-                onChange={(event) => setGuestEmail(event.target.value)}
-                placeholder="you@example.com"
-                required
-              />
-            </div>
-          </form>
-        </CardContent>
-        <CardFooter>
-          <Button type="submit" form="booking-form" className="w-full">
-            Записаться
-          </Button>
-        </CardFooter>
       </Card>
+    );
+  }
+
+  const datesParams = new URLSearchParams({ appointmentTypeId, date: dateParam });
+  const datesPath = `/dates?${datesParams.toString()}`;
+  const summaryStartsAt = slot?.startsAt ?? slotStartsAtFromId(slotId);
+
+  const nameMsg = nameError(guestName);
+  const emailMsg = emailError(guestEmail);
+  const showNameError = !unavailable && (touched.name || submitAttempted) && nameMsg !== undefined;
+  const showEmailError =
+    !unavailable && (touched.email || submitAttempted) && emailMsg !== undefined;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (unavailable || submitting) {
+      return;
+    }
+    setSubmitAttempted(true);
+    if (nameMsg !== undefined || emailMsg !== undefined) {
+      return;
+    }
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      const { data, error } = await createBooking({
+        body: {
+          slotId,
+          guestName: guestName.trim(),
+          guestEmail: guestEmail.trim(),
+        },
+      });
+      if (error) {
+        if (error.code === "slotUnavailable") {
+          setUnavailable(true);
+          setGuestName("");
+          setGuestEmail("");
+          setTouched({});
+          setSubmitAttempted(false);
+        } else {
+          setSubmitError("Не удалось записаться. Попробуйте ещё раз.");
+        }
+        return;
+      }
+      if (!data) {
+        setSubmitError("Не удалось записаться. Попробуйте ещё раз.");
+        return;
+      }
+      const confirmationParams = new URLSearchParams({
+        appointmentTypeId,
+        date: dateParam,
+        slotId,
+      });
+      navigate(`/confirmation?${confirmationParams.toString()}`, {
+        state: { appointment: data },
+      });
+    } catch {
+      setSubmitError("Не удалось записаться. Попробуйте ещё раз.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Данные гостя</h1>
+      <div className="grid gap-8 md:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="md:sticky md:top-6 md:self-start">
+          <Card>
+            <CardHeader>
+              <CardDescription>Ваша запись</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <div className="space-y-1">
+                <p className="font-medium">
+                  {appointmentType.name} · {appointmentType.durationMinutes} мин
+                </p>
+                <p className="text-muted-foreground">{appointmentType.description}</p>
+                <Link
+                  to="/types"
+                  className="text-xs text-muted-foreground underline underline-offset-2"
+                >
+                  изменить тип
+                </Link>
+              </div>
+              <div className="space-y-1">
+                <p className="font-medium">{formatDay(date)}</p>
+                {summaryStartsAt && (
+                  <p>
+                    {formatSlotTime(summaryStartsAt)}–
+                    {formatSlotEnd(summaryStartsAt, appointmentType.durationMinutes)}
+                  </p>
+                )}
+                <Link
+                  to={datesPath}
+                  className="text-xs text-muted-foreground underline underline-offset-2"
+                >
+                  изменить день и время
+                </Link>
+              </div>
+              {unavailable && (
+                <p className="text-sm text-destructive">выбранное время больше недоступно</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="max-w-lg">
+          <CardContent className="space-y-4 pt-6">
+            <form noValidate className="space-y-4" onSubmit={handleSubmit}>
+              <div className="space-y-2">
+                <Label htmlFor="guest-name">Имя</Label>
+                <Input
+                  id="guest-name"
+                  value={guestName}
+                  disabled={unavailable}
+                  aria-invalid={showNameError}
+                  onChange={(event) => setGuestName(event.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                  placeholder="Как к вам обращаться"
+                />
+                {showNameError && <p className="text-sm text-destructive">{nameMsg}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="guest-email">Email</Label>
+                <Input
+                  id="guest-email"
+                  type="email"
+                  value={guestEmail}
+                  disabled={unavailable}
+                  aria-invalid={showEmailError}
+                  onChange={(event) => setGuestEmail(event.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                  placeholder="you@example.com"
+                />
+                {showEmailError && <p className="text-sm text-destructive">{emailMsg}</p>}
+              </div>
+              {submitError && <p className="text-sm text-destructive">{submitError}</p>}
+              {unavailable ? (
+                <Button asChild className="w-full">
+                  <Link to={datesPath}>Выбрать другой слот</Link>
+                </Button>
+              ) : (
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? "Записываем…" : "Записаться"}
+                </Button>
+              )}
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </section>
   );
 }

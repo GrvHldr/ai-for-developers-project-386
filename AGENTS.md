@@ -20,8 +20,26 @@ this very file, so edits here are gated too.
 `backend/internal/httpapi/server.go` to match the regenerated
 `gen.ServerInterface` (the build breaks otherwise), and commit all three
 artifacts: `api/openapi.yaml`, `backend/internal/httpapi/gen/`,
-`frontend/src/api/gen/`. Regenerate rather than hand-edit any of them or
-`api/tsp-output/**`.
+`frontend/src/api/gen/`.
+
+## Generated files
+
+Never edit these files by hand:
+
+- `api/openapi.yaml` — generated from `api/main.tsp` by `make generate-api`.
+- `backend/internal/httpapi/gen/**` — generated from `api/openapi.yaml` by
+  `oapi-codegen` (`make generate-backend`).
+- `frontend/src/api/gen/**` — generated from `api/openapi.yaml` by
+  `openapi-ts` (`make generate-frontend`).
+- `api/tsp-output/**` — temporary TypeSpec output, gitignored, produced by
+  `make generate-api`.
+- `frontend/src/components/ui/**` — shadcn/ui scaffolds; add or update them
+  only via the shadcn CLI (MCP server in `opencode.json`).
+- `.github/workflows/hexlet-check.yml` — generated upstream by
+  `hexlet/project-action`.
+
+Change the source (`api/main.tsp`, shadcn CLI input, etc.) and regenerate
+instead of patching outputs. Hand edits to generated files are forbidden.
 
 Routing: TypeSpec routes such as `/healthz` are mounted under the `/api`
 prefix (`backend/cmd/server/main.go`); the frontend SDK uses a relative
@@ -49,9 +67,11 @@ type; a slot that would end after `OWNER_WORK_END` is not offered to
 guests, so the last offered slot ends at or before `OWNER_WORK_END`;
 an appointment is created
 automatically when a guest books a slot and inherits its duration from
-the type; past days are unselectable and only future free slots are
-listed; dates and slots are shown in the guest's browser timezone; the
-owner is a single identity set via configuration, not a user account.
+the type; past days are unselectable, future days inside the booking
+window list all tiles with `free`/`taken` statuses (only free slots can be
+booked), and days without free slots stay visible but unselectable; dates
+and slots are shown in the guest's browser timezone; the owner is a single
+identity set via configuration, not a user account.
 
 ## Frontend notes
 

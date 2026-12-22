@@ -21,6 +21,8 @@ vi.mock("@/api/gen", () => ({
     }),
   ),
   listAppointments: vi.fn(() => Promise.resolve({ data: [], error: null })),
+  listAvailableDates: vi.fn(() => Promise.resolve({ data: [], error: null })),
+  listSlots: vi.fn(() => Promise.resolve({ data: [], error: null })),
 }));
 
 function renderAppAt(path: string) {
@@ -46,16 +48,16 @@ describe("App routing", () => {
     expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
   });
 
-  it('renders the day picker at "/dates"', () => {
+  it('redirects from "/dates" without an appointment type to "/types"', () => {
     renderAppAt("/dates");
 
-    expect(screen.getByRole("heading", { name: "Выберите день" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
   });
 
-  it('renders the booking page at "/book"', () => {
+  it('redirects from "/book" without a full booking triplet to "/types"', () => {
     renderAppAt("/book");
 
-    expect(screen.getByRole("heading", { name: "Запись на звонок" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Выберите тип встречи" })).toBeInTheDocument();
   });
 
   it('renders the admin page at "/admin"', () => {

@@ -43,7 +43,18 @@ model AppointmentTypeInput {
 }
 
 /**
- * A bookable time interval generated from an appointment type.
+ * Availability state of a slot.
+ */
+enum SlotStatus {
+  /** The slot is free and can be booked by a guest. */
+  free: "free",
+
+  /** The slot is already taken by an appointment. */
+  taken: "taken",
+}
+
+/**
+ * A time interval of the owner's working day generated from an appointment type.
  */
 model Slot {
   /** Unique identifier of the slot. */
@@ -57,6 +68,9 @@ model Slot {
 
   /** Slot duration in minutes, equal to the appointment type duration. */
   durationMinutes: int32;
+
+  /** Whether the slot is free or already taken. */
+  status: SlotStatus;
 }
 
 /**
@@ -114,6 +128,26 @@ model ErrorResponse {
   message: string;
 }
 
+/**
+ * Machine-readable booking error codes.
+ */
+enum BookingErrorCode {
+  /** The slot is no longer offered or was taken by another guest. */
+  slotUnavailable: "slotUnavailable",
+}
+
+/**
+ * Error payload returned when a booking cannot be created because the slot
+ * is no longer available.
+ */
+model SlotUnavailableError {
+  /** Machine-readable reason code. */
+  code: BookingErrorCode;
+
+  /** Human-readable error message. */
+  message: string;
+}
+
 /** Liveness probe used by smoke tests. */
 @route("/healthz")
 @get
@@ -138,20 +172,52 @@ op createAppointmentType(@body input: AppointmentTypeInput):
     };
 
 /**
- * List free slots for a given date.
+ * List all slots tiling the working day for a given date, each with its status.
  * Slots are derived from the appointment type duration and the owner's
- * working hours. Only dates inside the booking window have slots.
+ * working hours. Only dates inside the booking window have slots, and slots
+ * that already started are omitted.
  */
 @route("/dates/{date}/slots")
 @get
 op listSlots(@path date: plainDate, @query appointmentTypeId: string): Slot[];
 
-/** Reserve a free slot on behalf of a guest. */
+/**
+ * List dates in a range that have at least one free slot for an appointment
+ * type. The range is intersected with the 14-day booking window; past dates,
+ * elapsed slots, and days without any free slot are omitted.
+ */
+@route("/available-dates")
+@get
+op listAvailableDates(
+  @query from: plainDate,
+  @query to: plainDate,
+  @query appointmentTypeId: string,
+): plainDate[];
+
+/**
+ * Reserve a free slot on behalf of a guest.
+ *
+ * Returns 409 with code "slotUnavailable" when the slot is already taken or
+ * is no longer offered (stale, out of the booking window, or unknown).
+ */
 @route("/bookings")
 @post
-op createBooking(@body input: BookingInput): Appointment;
+op createBooking(@body input: BookingInput):
+  | {
+      @statusCode statusCode: 200;
+      @body body: Appointment;
+    }
+  | {
+      @statusCode statusCode: 409;
+      @body body: SlotUnavailableError;
+    };
 
-/** List upcoming booked appointments. Owner-only operation. */
+/**
+ * List all booked appointments, including those that have already started.
+ *
+ * Used by the owner's appointment list and by the guest confirmation screen
+ * to recover the created appointment from the URL triplet after a reload.
+ */
 @route("/appointments")
 @get
 op listAppointments(): Appointment[];

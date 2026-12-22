@@ -14,9 +14,7 @@ import (
 
 // Server implements the generated API contract.
 //
-// Read endpoints and appointment type creation are wired to the in-memory
-// store; booking endpoints stay unimplemented until the booking domain
-// logic is added.
+// All operations are wired to the in-memory store.
 type Server struct {
 	store store.Store
 }
@@ -41,7 +39,7 @@ func (s *Server) ListAppointmentTypes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, types)
 }
 
-// ListSlots returns free slots for the requested date.
+// ListSlots returns all slots of the day with their statuses.
 func (s *Server) ListSlots(w http.ResponseWriter, r *http.Request, date openapi_types.Date, params gen.ListSlotsParams) {
 	slots, err := s.store.ListSlots(r.Context(), date, params.AppointmentTypeId)
 	if err != nil {
@@ -49,6 +47,25 @@ func (s *Server) ListSlots(w http.ResponseWriter, r *http.Request, date openapi_
 		return
 	}
 	writeJSON(w, http.StatusOK, slots)
+}
+
+// ListAvailableDates returns dates in the range with at least one free slot.
+func (s *Server) ListAvailableDates(
+	w http.ResponseWriter,
+	r *http.Request,
+	params gen.ListAvailableDatesParams,
+) {
+	dates, err := s.store.ListAvailableDates(
+		r.Context(),
+		params.From,
+		params.To,
+		params.AppointmentTypeId,
+	)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, gen.ErrorResponse{Message: "internal server error"})
+		return
+	}
+	writeJSON(w, http.StatusOK, dates)
 }
 
 // ListAppointments returns booked appointments.
@@ -83,12 +100,28 @@ func (s *Server) CreateAppointmentType(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, appointmentType)
 }
 
-// CreateBooking is not implemented yet.
-//
-// TODO: decode the request body, reserve the slot through the store
-// and return the created appointment.
-func (s *Server) CreateBooking(w http.ResponseWriter, _ *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
+// CreateBooking reserves a free slot and returns the created appointment.
+func (s *Server) CreateBooking(w http.ResponseWriter, r *http.Request) {
+	var input gen.BookingInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		writeJSON(w, http.StatusBadRequest, gen.ErrorResponse{Message: "invalid request body"})
+		return
+	}
+
+	appointment, err := s.store.CreateBooking(r.Context(), input)
+	if err != nil {
+		if errors.Is(err, store.ErrSlotUnavailable) {
+			writeJSON(w, http.StatusConflict, gen.SlotUnavailableError{
+				Code:    gen.SlotUnavailable,
+				Message: "slot is no longer available",
+			})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, gen.ErrorResponse{Message: "internal server error"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, appointment)
 }
 
 // writeJSON serializes v as a JSON response with the given status code.

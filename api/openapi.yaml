@@ -49,7 +49,11 @@ paths:
   /appointments:
     get:
       operationId: listAppointments
-      description: List upcoming booked appointments. Owner-only operation.
+      description: |-
+        List all booked appointments, including those that have already started.
+
+        Used by the owner's appointment list and by the guest confirmation screen
+        to recover the created appointment from the URL triplet after a reload.
       parameters: []
       responses:
         '200':
@@ -60,10 +64,52 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Appointment'
+  /available-dates:
+    get:
+      operationId: listAvailableDates
+      description: |-
+        List dates in a range that have at least one free slot for an appointment
+        type. The range is intersected with the 14-day booking window; past dates,
+        elapsed slots, and days without any free slot are omitted.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: appointmentTypeId
+          in: query
+          required: true
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  format: date
   /bookings:
     post:
       operationId: createBooking
-      description: Reserve a free slot on behalf of a guest.
+      description: |-
+        Reserve a free slot on behalf of a guest.
+
+        Returns 409 with code "slotUnavailable" when the slot is already taken or
+        is no longer offered (stale, out of the booking window, or unknown).
       parameters: []
       responses:
         '200':
@@ -72,6 +118,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Appointment'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotUnavailableError'
       requestBody:
         required: true
         content:
@@ -82,9 +134,10 @@ paths:
     get:
       operationId: listSlots
       description: |-
-        List free slots for a given date.
+        List all slots tiling the working day for a given date, each with its status.
         Slots are derived from the appointment type duration and the owner's
-        working hours. Only dates inside the booking window have slots.
+        working hours. Only dates inside the booking window have slots, and slots
+        that already started are omitted.
       parameters:
         - name: date
           in: path
@@ -194,6 +247,11 @@ components:
           type: integer
           format: int32
       description: Payload for creating a new appointment type (owner only).
+    BookingErrorCode:
+      type: string
+      enum:
+        - slotUnavailable
+      description: Machine-readable booking error codes.
     BookingInput:
       type: object
       required:
@@ -235,6 +293,7 @@ components:
         - appointmentTypeId
         - startsAt
         - durationMinutes
+        - status
       properties:
         id:
           type: string
@@ -250,7 +309,33 @@ components:
           type: integer
           format: int32
           description: Slot duration in minutes, equal to the appointment type duration.
-      description: A bookable time interval generated from an appointment type.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/SlotStatus'
+          description: Whether the slot is free or already taken.
+      description: A time interval of the owner's working day generated from an appointment type.
+    SlotStatus:
+      type: string
+      enum:
+        - free
+        - taken
+      description: Availability state of a slot.
+    SlotUnavailableError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          allOf:
+            - $ref: '#/components/schemas/BookingErrorCode'
+          description: Machine-readable reason code.
+        message:
+          type: string
+          description: Human-readable error message.
+      description: |-
+        Error payload returned when a booking cannot be created because the slot
+        is no longer available.
 servers:
   - url: http://localhost:8080
     description: Local development server.

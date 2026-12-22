@@ -70,6 +70,11 @@ export type AppointmentTypeInput = {
 };
 
 /**
+ * Machine-readable booking error codes.
+ */
+export type BookingErrorCode = 'slotUnavailable';
+
+/**
  * Payload used by a guest to reserve a free slot.
  */
 export type BookingInput = {
@@ -105,7 +110,7 @@ export type HealthStatus = {
 };
 
 /**
- * A bookable time interval generated from an appointment type.
+ * A time interval of the owner's working day generated from an appointment type.
  */
 export type Slot = {
     /**
@@ -124,6 +129,30 @@ export type Slot = {
      * Slot duration in minutes, equal to the appointment type duration.
      */
     durationMinutes: number;
+    /**
+     * Whether the slot is free or already taken.
+     */
+    status: SlotStatus;
+};
+
+/**
+ * Availability state of a slot.
+ */
+export type SlotStatus = 'free' | 'taken';
+
+/**
+ * Error payload returned when a booking cannot be created because the slot
+ * is no longer available.
+ */
+export type SlotUnavailableError = {
+    /**
+     * Machine-readable reason code.
+     */
+    code: BookingErrorCode;
+    /**
+     * Human-readable error message.
+     */
+    message: string;
 };
 
 export type ListAppointmentTypesData = {
@@ -183,12 +212,41 @@ export type ListAppointmentsResponses = {
 
 export type ListAppointmentsResponse = ListAppointmentsResponses[keyof ListAppointmentsResponses];
 
+export type ListAvailableDatesData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        appointmentTypeId: string;
+    };
+    url: '/available-dates';
+};
+
+export type ListAvailableDatesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<string>;
+};
+
+export type ListAvailableDatesResponse = ListAvailableDatesResponses[keyof ListAvailableDatesResponses];
+
 export type CreateBookingData = {
     body: BookingInput;
     path?: never;
     query?: never;
     url: '/bookings';
 };
+
+export type CreateBookingErrors = {
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: SlotUnavailableError;
+};
+
+export type CreateBookingError = CreateBookingErrors[keyof CreateBookingErrors];
 
 export type CreateBookingResponses = {
     /**

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAppointmentTypeData, CreateAppointmentTypeErrors, CreateAppointmentTypeResponses, CreateBookingData, CreateBookingResponses, HealthzData, HealthzResponses, ListAppointmentsData, ListAppointmentsResponses, ListAppointmentTypesData, ListAppointmentTypesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
+import type { CreateAppointmentTypeData, CreateAppointmentTypeErrors, CreateAppointmentTypeResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, HealthzData, HealthzResponses, ListAppointmentsData, ListAppointmentsResponses, ListAppointmentTypesData, ListAppointmentTypesResponses, ListAvailableDatesData, ListAvailableDatesResponses, ListSlotsData, ListSlotsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -36,14 +36,27 @@ export const createAppointmentType = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * List upcoming booked appointments. Owner-only operation.
+ * List all booked appointments, including those that have already started.
+ *
+ * Used by the owner's appointment list and by the guest confirmation screen
+ * to recover the created appointment from the URL triplet after a reload.
  */
 export const listAppointments = <ThrowOnError extends boolean = false>(options?: Options<ListAppointmentsData, ThrowOnError>): RequestResult<ListAppointmentsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAppointmentsResponses, unknown, ThrowOnError>({ url: '/appointments', ...options });
 
 /**
- * Reserve a free slot on behalf of a guest.
+ * List dates in a range that have at least one free slot for an appointment
+ * type. The range is intersected with the 14-day booking window; past dates,
+ * elapsed slots, and days without any free slot are omitted.
  */
-export const createBooking = <ThrowOnError extends boolean = false>(options: Options<CreateBookingData, ThrowOnError>): RequestResult<CreateBookingResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateBookingResponses, unknown, ThrowOnError>({
+export const listAvailableDates = <ThrowOnError extends boolean = false>(options: Options<ListAvailableDatesData, ThrowOnError>): RequestResult<ListAvailableDatesResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListAvailableDatesResponses, unknown, ThrowOnError>({ url: '/available-dates', ...options });
+
+/**
+ * Reserve a free slot on behalf of a guest.
+ *
+ * Returns 409 with code "slotUnavailable" when the slot is already taken or
+ * is no longer offered (stale, out of the booking window, or unknown).
+ */
+export const createBooking = <ThrowOnError extends boolean = false>(options: Options<CreateBookingData, ThrowOnError>): RequestResult<CreateBookingResponses, CreateBookingErrors, ThrowOnError> => (options.client ?? client).post<CreateBookingResponses, CreateBookingErrors, ThrowOnError>({
     url: '/bookings',
     ...options,
     headers: {
@@ -53,9 +66,10 @@ export const createBooking = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * List free slots for a given date.
+ * List all slots tiling the working day for a given date, each with its status.
  * Slots are derived from the appointment type duration and the owner's
- * working hours. Only dates inside the booking window have slots.
+ * working hours. Only dates inside the booking window have slots, and slots
+ * that already started are omitted.
  */
 export const listSlots = <ThrowOnError extends boolean = false>(options: Options<ListSlotsData, ThrowOnError>): RequestResult<ListSlotsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListSlotsResponses, unknown, ThrowOnError>({ url: '/dates/{date}/slots', ...options });
 
