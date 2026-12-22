@@ -84,6 +84,7 @@ make install
 | `OWNER_NAME`      | `Calendar Owner` | Имя владельца календаря                   |
 | `OWNER_WORK_START`| `09:00`          | Начало рабочего дня владельца             |
 | `OWNER_WORK_END`  | `18:00`          | Конец рабочего дня владельца              |
+| `WEB_DIR`         | пустая           | Каталог собранного frontend; пустая — раздаётся только API |
 
 ## Использование
 
@@ -94,6 +95,23 @@ make dev
 - Frontend: http://localhost:5173 (запросы к `/api` проксируются на backend)
 - Backend: http://localhost:8080/api/healthz — проверка живости
 
+### Запуск в Docker
+
+Нужен только Docker — Go, Node и mise не требуются. Образ собирается одной целью и тегуется версией из `version.txt`:
+
+```bash
+make docker-build
+docker run --rm -p 8080:8080 call-booking-calendar:1.2.0
+```
+
+Один контейнер и один порт: на http://localhost:8080 доступны и интерфейс, и API (`/api/healthz` — проверка живости). Переменные окружения переопределяются через `-e`:
+
+```bash
+docker run --rm -p 8080:8080 -e OWNER_NAME=Ада -e OWNER_WORK_START=10:00 -e OWNER_WORK_END=19:00 call-booking-calendar:1.2.0
+```
+
+> Как и при dev-запуске, данные хранятся в оперативной памяти: перезапуск контейнера их сбрасывает.
+
 Прочие команды:
 
 - `make generate` — перегенерировать `openapi.yaml`, Go-стабы и TypeScript SDK из TypeSpec-контракта
@@ -101,6 +119,7 @@ make dev
 - `make test` — тесты backend
 - `make check` (или `mise run check`) — линтеры и тесты одной командой
 - `make build` — production-сборка: `backend/bin/server` и `frontend/dist`
+- `make docker-build` — собрать Docker-образ `call-booking-calendar:<версия из version.txt>`
 
 > Все данные хранятся в оперативной памяти и сбрасываются при перезапуске сервера.
 
