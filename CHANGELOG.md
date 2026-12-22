@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/GrvHldr/ai-for-developers-project-386/compare/v1.2.0...v1.2.1) (2026-12-22)
+
+
+### Miscellaneous Chores
+
+* force release 1.2.1 ([2d8482f](https://github.com/GrvHldr/ai-for-developers-project-386/commit/2d8482fff2b324e8109bf17eccda4cefa517d522))
+
 ## [1.2.0](https://github.com/GrvHldr/ai-for-developers-project-386/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
