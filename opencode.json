@@ -9,6 +9,10 @@
         "mcp"
       ],
       "enabled": true
+    },
+    "railway": {
+      "type": "local",
+      "command": ["railway", "mcp", "local"]
     }
   }
 }
