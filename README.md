@@ -112,7 +112,46 @@ docker run --rm -p 8080:8080 -e OWNER_NAME=Ада -e OWNER_WORK_START=10:00 -e O
 
 > Как и при dev-запуске, данные хранятся в оперативной памяти: перезапуск контейнера их сбрасывает.
 
-Прочие команды:
+### Деплой на Railway
+
+Приложение развёрнуто на Railway:
+
+- Публичный URL: https://app-production-83354166.up.railway.app
+- Проект: `ai-for-developers-project-386`, сервис `app`
+- Автодеплой: подключён GitHub-репозиторий `GrvHldr/ai-for-developers-project-386`, ветка `main`
+- Проверка живости: https://app-production-83354166.up.railway.app/api/healthz → `{"status":"ok"}`
+
+Переменные `OWNER_NAME`, `OWNER_WORK_START`, `OWNER_WORK_END` не переопределены — используются значения по умолчанию. Данные хранятся в оперативной памяти и сбрасываются при каждом перезапуске сервиса.
+
+### Подключение MCP (Railway)
+
+MCP-сервер Railway подключается через локальный CLI без хранения токенов в репозитории:
+
+1. Установите [Railway CLI](https://docs.railway.com/guides/cli) и авторизуйтесь:
+   ```bash
+   railway login
+   ```
+   Авторизация сохраняется в локальном профиле CLI; токены и заголовки в репозиторий не добавляются.
+2. Добавьте сервер в `opencode.json`:
+   ```json
+   {
+     "mcp": {
+       "railway": {
+         "type": "local",
+         "command": ["railway", "mcp", "local"]
+       }
+     }
+   }
+   ```
+3. Перезапустите opencode и проверьте подключение:
+   ```bash
+   opencode mcp list
+   ```
+   В списке должен быть `railway connected`.
+
+Не коммитьте `.env`, `RAILWAY_TOKEN`, `RAILWAY_API_TOKEN` и другие токены или заголовки авторизации MCP: в конфиге указывается только команда запуска локального сервера.
+
+### Прочие команды:
 
 - `make generate` — перегенерировать `openapi.yaml`, Go-стабы и TypeScript SDK из TypeSpec-контракта
 - `make lint` — линтеры: golangci-lint (backend) и oxlint (frontend)
