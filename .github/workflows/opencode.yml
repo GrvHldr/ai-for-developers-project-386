@@ -1,23 +1,29 @@
-# Run the OpenCode agent when a collaborator starts an issue or PR comment
-# with /oc or /opencode, e.g. "/oc explain this issue".
+# Run the OpenCode agent when a collaborator starts a comment with /oc or
+# /opencode — on an issue, in a PR conversation, or on a PR review line,
+# e.g. "/oc explain this issue" or "/oc explain this line".
 #
 # V2 CI pattern: install the pinned CLI and run `opencode run --standalone`
 # with a provider key — https://opencode.ai/docs/cli/commands/#ci.
 # The agent is offline and read-only: .opencode/opencode.json (written below)
 # denies shell, network, edits, subagents and questions, so untrusted issue
-# text cannot exfiltrate secrets or modify anything. Replies are posted with
-# AGENT_GITHUB_TOKEN, which keeps the workflow's own GITHUB_TOKEN unused.
+# text or pull request code cannot exfiltrate secrets or modify anything.
+# Replies are posted with AGENT_GITHUB_TOKEN, which keeps the workflow's own
+# GITHUB_TOKEN unused.
 name: opencode
 
 on:
-  # Narrow exception, agreed with the owner on 2026-12-24, review by 2027-03-24:
-  # issue_comment is the feature itself (the agent must answer /oc comments),
-  # and the risk it usually carries is mitigated — the job starts only for a
-  # command at the start of a comment from an author with write access
-  # (OWNER/MEMBER/COLLABORATOR), the checkout is the default branch (never
-  # fork code), and the agent is offline read-only.
+  # Narrow exception, agreed with the owner on 2026-12-24, review by 2027-03-24
+  # (amended the same day to cover PR review comments): issue_comment is the
+  # feature itself (the agent must answer /oc comments), and the risk it
+  # usually carries is mitigated — the job starts only for a command at the
+  # start of a comment from an author with write access
+  # (OWNER/MEMBER/COLLABORATOR). Issue-comment runs check out the default
+  # branch; review-comment runs check out the PR's code, which the agent can
+  # only read. Untrusted text or code can only influence the reply.
   # jactionlint ignore=dangerous-triggers
   issue_comment:
+    types: [created]
+  pull_request_review_comment:
     types: [created]
 
 permissions: {}
@@ -25,7 +31,7 @@ permissions: {}
 concurrency:
   # Serialize agent runs per issue/PR: a new request waits for the current
   # one instead of racing it; every request still gets a reply.
-  group: opencode-issue-${{ github.event.issue.number }}
+  group: opencode-thread-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
@@ -90,8 +96,8 @@ jobs:
       - name: Collect the request and thread
         run: |
           set -euo pipefail
-          number=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")
-          kind=$(jq -r 'if .issue.pull_request then "pr" else "issue" end' "$GITHUB_EVENT_PATH")
+          number=$(jq -r '.issue.number // .pull_request.number' "$GITHUB_EVENT_PATH")
+          kind=$(jq -r 'if .pull_request // .issue.pull_request then "pr" else "issue" end' "$GITHUB_EVENT_PATH")
           author=$(jq -r '.comment.user.login' "$GITHUB_EVENT_PATH")
           request=$(jq -r '.comment.body' "$GITHUB_EVENT_PATH" | sed -E 's#^(/oc|/opencode) ?##')
           if [ -z "$request" ]; then
@@ -107,6 +113,29 @@ jobs:
             ([.comments[] | "**" + .author.login + "** wrote:\n\n" + (.body // "") + "\n"]
              | join("\n---\n\n"))
           ' thread.json > thread.md
+          if [ "$GITHUB_EVENT_NAME" = pull_request_review_comment ]; then
+            {
+              echo
+              echo "## Review comment context"
+              echo
+              jq -r '
+                "File: " + (.comment.path // "?") +
+                (if .comment.start_line
+                 then " (lines " + (.comment.start_line | tostring) + "-" + (.comment.line | tostring) + ")"
+                 elif .comment.line
+                 then " (line " + (.comment.line | tostring) + ")"
+                 else "" end) +
+                (if .comment.in_reply_to_id then " (a reply in a review thread)" else "" end) +
+                "\n\n```diff\n" + (.comment.diff_hunk // "") + "\n```"
+              ' "$GITHUB_EVENT_PATH" >> thread.md
+            }
+            parent=$(jq -r '.comment.in_reply_to_id // empty' "$GITHUB_EVENT_PATH")
+            if [ -n "$parent" ]; then
+              gh api "repos/$GH_REPO/pulls/comments/$parent" \
+                --jq '"\n---\n\n**" + .user.login + "** (parent review comment):\n\n" + .body' \
+                >> thread.md || true
+            fi
+          fi
           {
             echo "A GitHub user @$author commented on $kind #$number in this repository:"
             echo
@@ -117,6 +146,10 @@ jobs:
             echo "thread uses, or the request's language if it differs. You are offline"
             echo "and read-only: explore the repository checkout to ground your answer,"
             echo "but do not ask questions."
+            if [ "$GITHUB_EVENT_NAME" = pull_request_review_comment ]; then
+              echo "The comment is anchored to a line of the pull request diff: the file,"
+              echo "line and diff hunk are in thread.md."
+            fi
           } > prompt.md
           {
             echo "number=$number"
@@ -142,7 +175,12 @@ jobs:
             echo
             cat answer.md
           } > comment.md
-          if [ "$kind" = pr ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request_review_comment ]; then
+            parent=$(jq -r '.comment.in_reply_to_id // .comment.id' "$GITHUB_EVENT_PATH")
+            jq -n --rawfile body comment.md '{body: $body}' > payload.json
+            gh api -X POST "repos/$GH_REPO/pulls/$number/comments/$parent/replies" \
+              --input payload.json
+          elif [ "$kind" = pr ]; then
             gh pr comment "$number" --body-file comment.md
           else
             gh issue comment "$number" --body-file comment.md
