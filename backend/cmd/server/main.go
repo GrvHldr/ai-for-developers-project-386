@@ -21,6 +21,10 @@ import (
 	"github.com/GrvHldr/ai-for-developers-project-386/backend/internal/web"
 )
 
+// shutdownTimeout bounds the graceful shutdown window given to in-flight
+// requests after SIGINT or SIGTERM.
+const shutdownTimeout = 10 * time.Second
+
 func main() {
 	if err := run(); err != nil {
 		slog.Error("server exited with error", slog.Any("error", err))
@@ -68,7 +72,7 @@ func run() error {
 	case err := <-errCh:
 		return err
 	case <-stop:
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := srv.Shutdown(ctx); err != nil {
 			return fmt.Errorf("graceful shutdown failed: %w", err)
