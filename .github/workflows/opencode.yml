@@ -1,0 +1,149 @@
+# Run the OpenCode agent when a collaborator starts an issue or PR comment
+# with /oc or /opencode, e.g. "/oc explain this issue".
+#
+# V2 CI pattern: install the pinned CLI and run `opencode run --standalone`
+# with a provider key — https://opencode.ai/docs/cli/commands/#ci.
+# The agent is offline and read-only: .opencode/opencode.json (written below)
+# denies shell, network, edits, subagents and questions, so untrusted issue
+# text cannot exfiltrate secrets or modify anything. Replies are posted with
+# AGENT_GITHUB_TOKEN, which keeps the workflow's own GITHUB_TOKEN unused.
+name: opencode
+
+on:
+  # Narrow exception, agreed with the owner on 2026-12-24, review by 2027-03-24:
+  # issue_comment is the feature itself (the agent must answer /oc comments),
+  # and the risk it usually carries is mitigated — the job starts only for a
+  # command at the start of a comment from an author with write access
+  # (OWNER/MEMBER/COLLABORATOR), the checkout is the default branch (never
+  # fork code), and the agent is offline read-only.
+  # jactionlint ignore=dangerous-triggers
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  # Serialize agent runs per issue/PR: a new request waits for the current
+  # one instead of racing it; every request still gets a reply.
+  group: opencode-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  opencode:
+    # The command must be the first word of the comment, and the author must
+    # have write access (OWNER/MEMBER/COLLABORATOR). This is a public
+    # repository: without the author check anyone could spend the API key.
+    if: >-
+      (github.event.comment.body == '/oc' || startsWith(github.event.comment.body, '/oc ')
+        || github.event.comment.body == '/opencode' || startsWith(github.event.comment.body, '/opencode '))
+      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install OpenCode CLI
+        run: npm ci --no-audit --no-fund
+        working-directory: .github/agent
+
+      - name: Put the CLI on PATH
+        run: echo "$PWD/.github/agent/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Restrict the agent to offline read-only work
+        run: |
+          mkdir -p .opencode
+          cat > .opencode/opencode.json <<'EOF'
+          {
+            "$schema": "https://opencode.ai/config.json",
+            "mcp": {
+              "servers": {
+                "shadcn": {
+                  "type": "local",
+                  "command": ["npx", "shadcn@latest", "mcp"],
+                  "disabled": true
+                },
+                "railway": {
+                  "type": "local",
+                  "command": ["railway", "mcp", "local"],
+                  "disabled": true
+                }
+              }
+            },
+            "permissions": [
+              { "action": "shell", "resource": "*", "effect": "deny" },
+              { "action": "execute", "resource": "*", "effect": "deny" },
+              { "action": "webfetch", "resource": "*", "effect": "deny" },
+              { "action": "websearch", "resource": "*", "effect": "deny" },
+              { "action": "edit", "resource": "*", "effect": "deny" },
+              { "action": "subagent", "resource": "*", "effect": "deny" },
+              { "action": "question", "resource": "*", "effect": "deny" }
+            ]
+          }
+          EOF
+
+      - name: Collect the request and thread
+        run: |
+          set -euo pipefail
+          number=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")
+          kind=$(jq -r 'if .issue.pull_request then "pr" else "issue" end' "$GITHUB_EVENT_PATH")
+          author=$(jq -r '.comment.user.login' "$GITHUB_EVENT_PATH")
+          request=$(jq -r '.comment.body' "$GITHUB_EVENT_PATH" | sed -E 's#^(/oc|/opencode) ?##')
+          if [ -z "$request" ]; then
+            request="Explain this thread: summarize what is being asked and its current state."
+          fi
+          if [ "$kind" = pr ]; then
+            gh pr view "$number" --json title,body,comments > thread.json
+          else
+            gh issue view "$number" --json title,body,comments > thread.json
+          fi
+          jq -r '
+            "# " + .title + "\n\n" + (.body // "") + "\n\n## Comments\n\n" +
+            ([.comments[] | "**" + .author.login + "** wrote:\n\n" + (.body // "") + "\n"]
+             | join("\n---\n\n"))
+          ' thread.json > thread.md
+          {
+            echo "A GitHub user @$author commented on $kind #$number in this repository:"
+            echo
+            echo "$request"
+            echo
+            echo "The thread so far is attached as thread.md. Your reply will be posted"
+            echo "verbatim as the next comment in that thread. Reply in the language the"
+            echo "thread uses, or the request's language if it differs. You are offline"
+            echo "and read-only: explore the repository checkout to ground your answer,"
+            echo "but do not ask questions."
+          } > prompt.md
+          {
+            echo "number=$number"
+            echo "kind=$kind"
+            echo "author=$author"
+          } >> "$GITHUB_ENV"
+
+      - name: Run the agent
+        run: |
+          set -euo pipefail
+          opencode run --standalone --archived \
+            --model opencode/claude-sonnet-5-5 \
+            --title "$kind #$number" \
+            --file thread.md \
+            "$(cat prompt.md)" > answer.md
+
+      - name: Post the reply
+        run: |
+          set -euo pipefail
+          [ -s answer.md ] || { echo "The agent produced an empty answer"; exit 1; }
+          {
+            echo "🤖 **OpenCode** (\`opencode/claude-sonnet-5-5\`) replied to @$author:"
+            echo
+            cat answer.md
+          } > comment.md
+          if [ "$kind" = pr ]; then
+            gh pr comment "$number" --body-file comment.md
+          else
+            gh issue comment "$number" --body-file comment.md
+          fi

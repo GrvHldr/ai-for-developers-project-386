@@ -111,6 +111,13 @@ Issues for this repo are tracked in GitHub Issues
 (`GrvHldr/ai-for-developers-project-386`) via the `gh` CLI. See
 `docs/agents/issue-tracker.md`.
 
+### OpenCode agent
+
+A comment starting with `/oc` (or `/opencode`) in an issue or PR runs the
+OpenCode agent in CI and posts its reply to the thread — for example
+`/oc explain this issue`. Only authors with write access can trigger it, and
+the agent is offline and read-only (`.github/workflows/opencode.yml`).
+
 ### Triage labels
 
 The five canonical triage roles are used as-is: `needs-triage`,

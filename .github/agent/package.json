@@ -1,0 +1,8 @@
+{
+  "name": "opencode-agent-ci",
+  "description": "Pinned OpenCode CLI for the /oc agent workflow (.github/workflows/opencode.yml).",
+  "private": true,
+  "devDependencies": {
+    "@opencode/cli": "2.6.7"
+  }
+}

@@ -74,7 +74,7 @@ govulncheck: ## Check Go dependencies for known vulnerabilities in code that is 
 	cd backend && mise exec -- govulncheck ./...
 
 osv: ## Check npm lockfiles for known vulnerabilities
-	mise exec -- osv-scanner scan --lockfile api/package-lock.json --lockfile frontend/package-lock.json
+	mise exec -- osv-scanner scan --lockfile api/package-lock.json --lockfile frontend/package-lock.json --lockfile .github/agent/package-lock.json
 
 typos: ## Spell-check source and docs
 	mise exec -- typos --format brief .
